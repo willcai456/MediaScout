@@ -17,6 +17,28 @@ It is the partner of **[Auto Organizer](https://github.com/willcai456/AutoOrgani
 > Jellyfin plugin. Media Scout is a standalone Emby edition of it. It does not need Jellyfin. The original
 > README is kept in [docs/FireFly-original-README.md](docs/FireFly-original-README.md).
 
+> 🆕 **New to all this?** Follow the **[from-scratch setup guide](docs/SETUP.md)**: it installs Emby, both
+> apps and a downloader, step by step. Using an AI assistant? Point it at [AGENTS.md](AGENTS.md).
+
+## ⚠️ What is NOT included — please read
+
+Media Scout is only a tool. It does **not** come with, and the authors do **not** provide:
+
+- **Any films, TV shows or other media.** Nothing is hosted, stored or distributed by this project.
+- **Any torrent / magnet sites, cloud-share links or other download sources.** No sites are built in. You
+  add sources yourself and are fully responsible for what they are and what you download from them.
+  The bundled PanSou search only queries third-party public channels and search sites; its results are
+  third-party content, not ours.
+- **Emby, Xunlei (迅雷), qBittorrent or Quark (夸克网盘).** Install them yourself from their official sites,
+  under their own licences and terms.
+- **Accounts, API keys, cookies or memberships** (Emby, TMDb, Xunlei, Quark). You create and keep your own.
+- **Legal advice or permission.** Downloading or sharing copyrighted material without the rights holder's
+  permission is illegal in many countries. BitTorrent also **uploads** what you download to others while it
+  runs. Automating Quark through its private web API may break Quark's terms of service.
+- **Any warranty.** The app renames, moves and deletes files. Keep backups of anything that matters.
+
+Use Media Scout only for content you have the right to access, and follow the law where you live.
+
 ## Features
 
 - **Discover:** trending lists for movies, TV, anime, documentaries and variety shows, with details, cast,
@@ -68,9 +90,8 @@ Full details: **[docs/standalone-mac-app.md](docs/standalone-mac-app.md)** (Engl
 
 ## Disclaimer
 
-Media Scout does not provide any films or TV shows. It has no built-in sources, does not store or
-distribute media, and only connects to the sites and downloaders you configure. You are responsible for
-complying with copyright law where you live. Not affiliated with Emby, Jellyfin, TMDb, Xunlei or Quark.
+See **What is NOT included** above. Not affiliated with Emby, Jellyfin,
+TMDb, Xunlei or Quark.
 
 ## License
 
