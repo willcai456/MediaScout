@@ -52,6 +52,13 @@ Pick **one** parent folder and create this layout. Use `~/Media` if you only hav
     └── Kids TV Shows/      ← Emby library “Kids TV Shows”    (TV Shows)
 ```
 
+> **Already have Emby with your own libraries?** Keep them. Auto Organizer supports two layouts:
+> **Movies + TV Shows** (one library each, the usual Emby setup) or **By category** (the six above). Pick the
+> one closest to yours in step 5 and point it at your existing library folders. You still need the three
+> `Downloads` folders, and they must not be inside any library folder. Skip creating libraries in step 3.
+>
+> Starting fresh and want it simpler? Create just `Library/Movies` and `Library/TV Shows` instead of the six.
+
 ```bash
 M=/Volumes/Media   # or: M=~/Media
 mkdir -p "$M"/Downloads/{Xunlei,Handoff,Quark} \
@@ -108,13 +115,16 @@ Open **Terminal**.
    | Kids Movies | Movies | `…/Library/Kids Movies` |
    | Kids TV Shows | TV Shows | `…/Library/Kids TV Shows` |
 
+   Prefer two libraries? Create just **Movies** (Movies) and **TV Shows** (TV Shows) instead, and choose the
+   2-library layout in step 5.
+
    If the folder picker can't see an external drive, macOS will ask whether Emby may access removable
    volumes — 👤 click **Allow**.
 4. 👤 Create an API key: **Settings → Advanced → API Keys → New API Key**, name it `Media apps`. Copy the key;
    both apps use it.
 5. Optional: make Emby start at login — **System Settings → General → Login Items → +** → Emby Server.
 
-✅ **Check:** <http://localhost:8096> shows six empty libraries.
+✅ **Check:** <http://localhost:8096> shows your libraries (six, or two), empty for now.
 
 ## 4. Install a downloader
 
@@ -153,7 +163,8 @@ The app opens on **Settings** (nothing is preset):
 |---|---|
 | Download sources → Quark downloads | `…/Downloads/Quark` |
 | **Add source folder** → name `Media Scout hand-off` | `…/Downloads/Handoff` |
-| Emby libraries (six rows) | the six `…/Library/…` folders, matching names |
+| Emby libraries → Library layout | **By category (6 libraries)**, or **Movies + TV Shows (2 libraries)** if that's your Emby |
+| Emby libraries (folder rows) | the matching `…/Library/…` folders |
 | Emby server URL | `http://127.0.0.1:8096` |
 | Emby API key | the key from step 3.4 → press **Test** |
 | Schedule | leave on. If you won't use Quark, turn off **Include the Quark share check**. |
@@ -170,7 +181,7 @@ To set it up: 👤 install Quark Cloud Drive for Mac, sign in, set its download 
 **System Settings → Privacy & Security → Accessibility**. Leave **Dry run** on until a check lists the right items, then turn it off so downloads really start.
 (After every rebuild of the app, remove and re-add it in that Accessibility list.)
 
-✅ **Check:** press **Check local folders**. The Dashboard lists both sources as OK and the six libraries
+✅ **Check:** press **Check local folders**. The Dashboard lists both sources as OK and your libraries
 with counts (0 is fine).
 
 ## 6. Install Media Scout

@@ -52,8 +52,11 @@ Guide them, but let them do it themselves:
 
 - Download folders and library folders must not be inside each other. Auto Organizer refuses to save if
   they are; Media Scout's hand-off folder must not be inside its download folder.
-- Auto Organizer has **six fixed libraries**: Chinese / Foreign / Kids × Movies / TV Shows. Create one Emby
-  library per folder with the matching content type (Movies or TV Shows).
+- Auto Organizer has two library layouts (Settings → Emby libraries → Library layout): **Movies + TV Shows**
+  (2 libraries) or **By category** (Chinese / Foreign / Kids × Movies / TV Shows, 6 libraries). If the person
+  already has Emby, **keep their libraries** and pick the closest layout; never reorganize an existing library
+  to fit. Each Emby library needs the matching content type (Movies or TV Shows). Movies and TV must be in
+  separate folders; several category slots of the same kind may share one folder.
 - Auto Organizer always needs a “Quark downloads” source folder, even if Quark isn't used (then turn off
   *Include the Quark share check* in Settings → Schedule).
 - Ports: Emby 8096, Media Scout 8099, Auto Organizer 8080, qBittorrent Web UI **8081** (not its default

@@ -50,6 +50,12 @@ Media Scout（找片 + 下载） →  Auto Organizer（整理） →  Emby（观
     └── Kids TV Shows/      ← Emby 媒体库「Kids TV Shows」   （电视节目）
 ```
 
+> **已经有 Emby 和自己的媒体库？** 保留即可。Auto Organizer 支持两种结构：**Movies + TV Shows**（电影、剧集各一个媒体库，
+> 最常见的 Emby 设置）或 **By category**（上面的六个）。在第 5 步选择与你最接近的一种，指向你现有的媒体库文件夹。
+> 仍然需要建好三个 `Downloads` 文件夹，并且它们不能放在任何媒体库文件夹里。第 3 步可以跳过建库。
+>
+> 全新搭建、想简单一点？只建 `Library/Movies` 和 `Library/TV Shows` 两个文件夹即可。
+
 ```bash
 M=/Volumes/Media   # 或者：M=~/Media
 mkdir -p "$M"/Downloads/{Xunlei,Handoff,Quark} \
@@ -104,11 +110,13 @@ mkdir -p "$M"/Downloads/{Xunlei,Handoff,Quark} \
    | Kids Movies | 电影 | `…/Library/Kids Movies` |
    | Kids TV Shows | 电视节目 | `…/Library/Kids TV Shows` |
 
+   想只用两个媒体库？只建 **Movies**（电影）和 **TV Shows**（电视节目），并在第 5 步选择 2 个媒体库的结构。
+
    如果看不到外接硬盘，macOS 会询问是否允许 Emby 访问可移除宗卷，👤 点 **允许**。
 4. 👤 创建 API 密钥：**设置 → 高级 → API 密钥 → 新建 API 密钥**，命名为 `Media apps`。复制这个密钥，两个应用都要用。
 5. 可选：让 Emby 开机自动启动：**系统设置 → 通用 → 登录项 → +** → Emby Server。
 
-✅ **检查：** <http://localhost:8096> 中能看到六个空的媒体库。
+✅ **检查：** <http://localhost:8096> 中能看到你的媒体库（六个或两个），目前是空的。
 
 ## 4. 安装下载器
 
@@ -145,7 +153,8 @@ open /Applications/AutoOrganizer.app
 |---|---|
 | Download sources → Quark downloads | `…/Downloads/Quark` |
 | **Add source folder** → 名称 `Media Scout hand-off` | `…/Downloads/Handoff` |
-| Emby libraries（六行） | 六个 `…/Library/…` 文件夹，名称一一对应 |
+| Emby libraries → Library layout | **By category（6 个媒体库）**；如果你的 Emby 是电影、剧集各一个，选 **Movies + TV Shows（2 个媒体库）** |
+| Emby libraries（文件夹各行） | 对应的 `…/Library/…` 文件夹 |
 | Emby server URL | `http://127.0.0.1:8096` |
 | Emby API key | 第 3.4 步的密钥 → 点 **Test** |
 | Schedule（计划） | 保持开启。不用夸克的话，关闭 **Include the Quark share check**。 |
@@ -160,7 +169,7 @@ open /Applications/AutoOrganizer.app
 **Request Accessibility access**，并在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许。检查结果正确之前请保持
 **Dry run（演练模式）** 开启，确认无误后再关闭，才会真正开始下载。（每次重新编译应用后，都要在辅助功能列表中把它删掉再重新添加。）
 
-✅ **检查：** 点 **Check local folders**。仪表盘显示两个来源正常，六个媒体库都有数量（0 也没问题）。
+✅ **检查：** 点 **Check local folders**。仪表盘显示两个来源正常，各媒体库都有数量（0 也没问题）。
 
 ## 6. 安装 Media Scout
 
