@@ -34,7 +34,7 @@
     ".sup",
     ".vtt"
   ],
-  "minVideoBytes": 52428800,
+  "minVideoBytes": 104857600,
   "tmdb": {
     "apiBases": [
       {

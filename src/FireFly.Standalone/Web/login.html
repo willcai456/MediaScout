@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15171b">
+  <title>登录 · Media Scout</title>
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+  <link rel="stylesheet" href="/FireFly/web/firefly.css">
+  <link rel="stylesheet" href="/FireFly/web/standalone.css">
+</head>
+<body class="ffs-center">
+  <form class="ffs-card ffs-login" id="ffsLogin">
+    <img src="/favicon.ico" alt="" width="48" height="48">
+    <h1>Media Scout</h1>
+    <label class="ffs-field">
+      <span>访问密码</span>
+      <input id="ffsPassword" type="password" autocomplete="current-password" autofocus required>
+    </label>
+    <button type="submit" class="ff-btn">登录</button>
+    <div class="ffs-status ffs-bad" id="ffsError"></div>
+  </form>
+  <script>
+    document.getElementById('ffsLogin').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var error = document.getElementById('ffsError');
+      error.textContent = '';
+      fetch('/FireFly/host/login', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: document.getElementById('ffsPassword').value }),
+      }).then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data && data.error || '登录失败');
+          // 只跳回本站的路径
+          var next = new URLSearchParams(location.search).get('next') || '/';
+          location.href = /^\/(?!\/)/.test(next) ? next : '/';
+        });
+      }).catch(function (err) { error.textContent = err.message; });
+    });
+  </script>
+</body>
+</html>

@@ -228,3 +228,25 @@
 .ff-planbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.85em;margin:0 0 10px}
 .ff-plancat{padding:1px 10px;border-radius:12px;background:rgba(245,179,1,.14);color:#f5b301;font-weight:600}
 .ff-planswitch{margin-left:auto}
+
+/* 夸克网盘（独立版） */
+.ff-modebar{display:flex;gap:4px;margin:0 -4px 10px}
+.ff-modebar .ff-fopt{display:inline-flex;align-items:center;gap:4px}
+.ff-modebar .material-icons{font-size:18px}
+.ff-qcard{animation:ff-fade .25s ease both}
+.ff-qpanel{margin:-6px 0 4px;padding:14px 16px 12px;background:#16181c;border:1px solid #262930;border-top:0;border-radius:0 0 10px 10px}
+.ff-qcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85em;margin-bottom:8px;word-break:break-all}
+.ff-qfiles{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.ff-qfile{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;font-size:.85em;text-align:left;background:none;border:0;color:inherit;font:inherit;width:100%}
+.ff-qfile .material-icons{font-size:18px;color:#8b9099}
+.ff-qdir{cursor:pointer}
+.ff-qdir:hover{background:#1f2228;color:#f5b301}
+.ff-qname{flex:1;min-width:0;word-break:break-all}
+.ff-qfoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.ff-qwhere{flex:1}
+.ff-tquark .ff-progress{display:none}
+.ff-qraw{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ff-chip-warn{background:rgba(245,179,1,.14);color:#f5b301}
+.ff-qjunk{opacity:.45}
+.ff-qjunk .ff-qname{text-decoration:line-through}
+.ff-qtag{font-size:.8em;color:#db6d6d;border:1px solid rgba(219,109,109,.4);border-radius:8px;padding:0 6px}

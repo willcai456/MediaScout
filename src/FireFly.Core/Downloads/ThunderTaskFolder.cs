@@ -11,6 +11,30 @@ internal static class ThunderTaskFolder
 {
     private const int MaxTorrentBytes = 16 << 20;
 
+    /// <summary>
+    /// 迅雷（macOS 5.x）边下边写正式文件名，下载中的文件旁边有一个隐藏的 ".{文件名}.js"，下完就删掉。
+    /// 这里认出这种"下载中"标记；任务级的 ".{种子哈希}.js" 下完也一直在，不算。
+    /// </summary>
+    public static bool IsProgressMarker(string fileName)
+    {
+        if (fileName.Length < 5 || fileName[0] != '.' || !fileName.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // 里面是带扩展名的文件名（"Sintel.mkv"）；任务标记里是没有点的种子哈希
+        var inner = fileName[1..^3];
+        var dot = inner.LastIndexOf('.');
+        return dot > 0 && dot < inner.Length - 1 && !IsInfoHash(inner);
+    }
+
+    /// <summary>"name" 这个文件旁边有没有迅雷的"下载中"标记。</summary>
+    public static string ProgressMarkerFor(string name) => "." + name + ".js";
+
+    private static bool IsInfoHash(string s) =>
+        (s.Length == 40 && s.All(Uri.IsHexDigit))
+        || (s.Length == 32 && s.All(c => c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '2' and <= '7')));
+
     /// <summary>下载目录下第一层里带 ".{哈希}.js" 标记的文件夹；找不到返回 null。</summary>
     public static string? Find(string downloadDir, string infoHash)
     {

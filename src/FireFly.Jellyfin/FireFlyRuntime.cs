@@ -22,7 +22,10 @@ public sealed class FireFlyRuntime
     private DateTime _loadedRulesFile;
     private DateTimeOffset _checkedAt;
 
-    public FireFlyRuntime(IMediaHost host, string dataDir)
+    /// <param name="handoffDir">独立版的"移交整理目录"设置；插件不传，行为不变。</param>
+    /// <param name="downloader">独立版的"下载器"设置（Downloaders.Thunder / QBittorrent）；插件不传，只用迅雷。</param>
+    /// <param name="qbittorrentUrl">qBittorrent Web UI 地址。</param>
+    public FireFlyRuntime(IMediaHost host, string dataDir, Func<string?>? handoffDir = null, Func<string?>? downloader = null, Func<string>? qbittorrentUrl = null)
     {
         DataDir = dataDir;
         Directory.CreateDirectory(dataDir);
@@ -40,7 +43,9 @@ public sealed class FireFlyRuntime
         MetadataCache.Prune();
         ImageCache.Prune();
         Favorites = new Favorites(new JsonStore<FavoriteList>(Path.Combine(dataDir, "favorites.json")));
-        Downloader = new MacThunderDownloader(() => DownloadDir, () => Rules);
+        Thunder = new MacThunderDownloader(() => DownloadDir, () => Rules);
+        QBittorrent = new QBittorrentDownloader(() => DownloadDir, () => Rules, qbittorrentUrl ?? (() => QBittorrentDownloader.DefaultUrl));
+        Downloader = new SelectableDownloader(downloader ?? (() => Downloaders.Thunder), Thunder, QBittorrent);
         Search = new SearchService(() => Rules, category => SearchPlanner.Plan(Rules, Sources, category))
         {
             Report = r => _health[r.Source] = r,
@@ -54,7 +59,7 @@ public sealed class FireFlyRuntime
             ImageCache,
             () => Config.TmdbCacheEnabled);
         App = new FireFlyApp(Tasks, Downloader);
-        Watcher = new DownloadWatcher(Tasks, Downloader, new Archiver(host, () => Rules));
+        Watcher = new DownloadWatcher(Tasks, Downloader, new Archiver(host, () => Rules), new WatcherOptions { HandoffDir = handoffDir });
     }
 
     /// <summary>TMDb 元数据落盘缓存上限。</summary>
@@ -75,7 +80,11 @@ public sealed class FireFlyRuntime
 
     public Favorites Favorites { get; }
 
-    public MacThunderDownloader Downloader { get; }
+    public SelectableDownloader Downloader { get; }
+
+    public MacThunderDownloader Thunder { get; }
+
+    public QBittorrentDownloader QBittorrent { get; }
 
     public SearchService Search { get; }
 

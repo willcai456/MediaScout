@@ -95,7 +95,7 @@ public static partial class ReleaseDisplay
         return new EpisodeCoverage(true, fileEpisodes.Count > 0 ? fileEpisodes[0] : null, fileEpisodes.Count > 0 ? fileEpisodes[^1] : null, fileEpisodes);
     }
 
-    private const long DefaultMinVideoBytes = 50L * 1024 * 1024;
+    private const long DefaultMinVideoBytes = 100L * 1024 * 1024;
 
     private static EpisodeCoverage Partial(List<int> episodes) =>
         new(false, episodes.Count > 0 ? episodes.Min() : null, episodes.Count > 0 ? episodes.Max() : null, episodes);

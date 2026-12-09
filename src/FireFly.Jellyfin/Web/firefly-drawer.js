@@ -143,6 +143,8 @@
     var seasonBar = el('div', { class: 'ff-seasonbar' });
     var packSlot = el('div', { class: 'ff-packslot' });
     var list = el('div', { class: 'ff-rlist' });
+    // 独立版（宿主设置了 F.quark）多一个"夸克网盘"来源：存进网盘，由 AutoOrganizer 下载整理
+    if (F.quark) content.appendChild(modeSwitch());
     content.appendChild(el('div', { class: 'ff-seasonrow' }, [seasonBar, packSlot]));
     content.appendChild(list);
     s.list = list;
@@ -154,11 +156,35 @@
         s.seasons = r.seasons;
         if (!s.request.season || r.seasons.indexOf(s.request.season) < 0) s.request.season = r.seasons[0];
         renderSeasons(seasonBar);
-        s.result ? renderReleases(s.result) : runSearch(false);
+        showCurrent();
       }).catch(function () { runSearch(false); });
     } else {
-      s.result ? renderReleases(s.result) : runSearch(false);
+      showCurrent();
     }
+  }
+
+  function showCurrent() {
+    var s = drawer.search;
+    if (s.mode === 'quark') { s.quark ? renderQuark(s.quark) : runSearch(false); return; }
+    s.result ? renderReleases(s.result) : runSearch(false);
+  }
+
+  function modeSwitch() {
+    var s = drawer.search;
+    s.mode = s.mode || 'magnet';
+    var bar = el('div', { class: 'ff-modebar', role: 'tablist' });
+    [{ key: 'magnet', label: '磁力', icon: 'bolt' }, { key: 'quark', label: '夸克网盘', icon: 'cloud' }].forEach(function (m) {
+      bar.appendChild(el('button', { class: 'ff-fopt' + (s.mode === m.key ? ' ff-on' : ''), role: 'tab', 'aria-selected': String(s.mode === m.key), onclick: function () {
+        if (s.mode === m.key) return;
+        s.mode = m.key;
+        Array.prototype.forEach.call(bar.children, function (b, i) { var on = i === (m.key === 'magnet' ? 0 : 1); b.classList.toggle('ff-on', on); b.setAttribute('aria-selected', String(on)); });
+        if (s.searchController) s.searchController.abort();
+        removeRail();
+        if (s.packSlot) s.packSlot.innerHTML = '';
+        showCurrent();
+      } }, [icon(m.icon), el('span', { text: T(m.label) })]));
+    });
+    return bar;
   }
 
   function renderSeasons(bar) {
@@ -171,13 +197,14 @@
     s.seasons.forEach(function (n) {
       bar.appendChild(el('button', {
         class: 'ff-fopt' + (n === s.request.season ? ' ff-on' : ''), text: T('第 {n} 季', { n: n }),
-        onclick: function () { if (s.request.season === n) return; s.request.season = n; s.packTab = null; renderSeasons(bar); runSearch(false); },
+        onclick: function () { if (s.request.season === n) return; s.request.season = n; s.packTab = null; s.result = null; s.quark = null; renderSeasons(bar); runSearch(false); },
       }));
     });
   }
 
   function runSearch(refresh) {
     var s = drawer.search;
+    if (s.mode === 'quark') { runQuarkSearch(refresh); return; }
     var list = s.list;
     if (s.searchController) s.searchController.abort();
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -244,6 +271,155 @@
     }
 
     fetchSearch();
+  }
+
+  // ---------- 夸克网盘 ----------
+  function runQuarkSearch(refresh) {
+    var s = drawer.search;
+    var list = s.list;
+    if (s.searchController) s.searchController.abort();
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    s.searchController = controller;
+    removeRail();
+    if (s.packSlot) s.packSlot.innerHTML = '';
+    skeleton(list, 4);
+    list.insertBefore(el('div', { class: 'ff-hint', text: T('正在搜索夸克网盘分享…（第一次搜一个片名要几秒）') }), list.firstChild);
+    var mine = s, season = s.request.season;
+    var body = Object.assign({}, s.request, { refresh: !!refresh });
+    api('POST', 'quark/search', body, { signal: controller ? controller.signal : undefined }).then(function (r) {
+      if (!drawer || drawer.search !== mine || mine.mode !== 'quark' || mine.request.season !== season) return;
+      mine.quark = r;
+      renderQuark(r);
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;
+      if (drawer && drawer.search === mine && mine.mode === 'quark') message(list, e.message, 'ff-error');
+    });
+  }
+
+  function renderQuark(r) {
+    var s = drawer.search;
+    var list = s.list;
+    list.innerHTML = '';
+    if (!r.cookieSet) list.appendChild(el('div', { class: 'ff-note ff-error', text: T('还没有填夸克 Cookie：可以先看结果，保存前请在运行萤火虫的 Mac 上打开 设置 → 夸克网盘 填写') }));
+    if (!r.links.length) {
+      emptyState(list.appendChild(el('div')), 'search_off', T('没有找到夸克分享'), el('div', { class: 'ff-dim ff-small', text: T('可以点右上角刷新再试，或换一季') }));
+      return;
+    }
+    list.appendChild(el('div', { class: 'ff-hint', text: T('共 {n} 个夸克分享，点"查看文件"确认内容后再保存。保存后由 AutoOrganizer 下载并整理', { n: r.links.length }) }));
+    var box = list.appendChild(el('div', { class: 'ff-rlist' }));
+    var looseShown = false;
+    r.links.forEach(function (link, idx) {
+      // 名字被打乱的排在后面，单独起个头提醒先看文件
+      if (link.loose && !looseShown) {
+        looseShown = true;
+        box.appendChild(el('div', { class: 'ff-epgroup', text: T('下面的分享名字被打乱了（如"FK动z物z城"），只是大致对得上，请先查看文件确认') }));
+      }
+      box.appendChild(quarkCard(r, link, idx));
+    });
+  }
+
+  function quarkCard(r, link, idx) {
+    var panel = null;
+    var btn = el('button', { class: 'ff-btn ff-ghost ff-dl-btn' }, [icon('folder_open'), el('span', { text: T('查看文件') })]);
+    if (link.__saved) markSaved(btn);
+    var card = el('div', { class: 'ff-qcard', style: 'animation-delay:' + Math.min(idx, 10) * 30 + 'ms' }, [
+      el('div', { class: 'ff-rcard' }, [
+        el('div', { class: 'ff-rmain' }, [
+          el('div', { class: 'ff-rname', text: T.release(link.displayName) || link.title }),
+          el('div', { class: 'ff-qraw ff-dim ff-small', text: link.title, title: link.title }),
+          el('div', { class: 'ff-meta' }, (link.loose ? [el('span', { class: 'ff-chip ff-chip-warn', text: T('名字被打乱') })] : []).concat(chips(link.traits, false)).concat([
+            link.postedAt ? el('span', { class: 'ff-dim', text: date(link.postedAt) }) : null,
+          ])),
+        ]),
+        btn,
+      ]),
+    ]);
+    btn.addEventListener('click', function () {
+      if (link.__saved) return;
+      if (panel) { panel.remove(); panel = null; btn.lastChild.textContent = T('查看文件'); return; }
+      panel = card.appendChild(el('div', { class: 'ff-qpanel' }));
+      btn.lastChild.textContent = T('收起');
+      browse(panel, r, link, btn, [{ fid: '', name: link.title, junk: false }]);
+    });
+    return card;
+  }
+
+  // path：从分享第一层到当前文件夹，每层 { fid, name }
+  function browse(panel, r, link, btn, path) {
+    panel.innerHTML = '';
+    panel.appendChild(el('div', { class: 'ff-dim ff-small', text: T('正在打开分享…') }));
+    var here = path[path.length - 1];
+    // 第一层以下的文件夹路径（服务端据此判断样片文件夹等）；所在文件夹已经算无用时，里面的全部算无用
+    var rel = path.slice(1).map(function (p) { return p.name; }).join('/');
+    var inJunk = path.some(function (p) { return p.junk; });
+    api('GET', 'quark/share/' + encodeURIComponent(link.id) + (here.fid ? '?fid=' + encodeURIComponent(here.fid) + '&path=' + encodeURIComponent(rel) : '')).then(function (res) {
+      if (!panel.isConnected) return;
+      panel.innerHTML = '';
+      if (path.length === 1 && res.title) path[0].name = res.title;
+      var crumbs = el('div', { class: 'ff-qcrumbs' });
+      path.forEach(function (p, i) {
+        if (i) crumbs.appendChild(el('span', { class: 'ff-dim', text: '›' }));
+        crumbs.appendChild(i === path.length - 1 ? el('span', { text: p.name }) : el('button', { class: 'ff-link-btn', text: p.name, onclick: function () { browse(panel, r, link, btn, path.slice(0, i + 1)); } }));
+      });
+      panel.appendChild(crumbs);
+      var videos = 0, bytes = 0, junkCount = 0;
+      var rows = el('div', { class: 'ff-qfiles' });
+      res.entries.forEach(function (e) {
+        var junk = inJunk || e.junk;
+        var video = !e.isDir && /\.(mkv|mp4|ts|m2ts|avi|mov|wmv|flv|rmvb|iso|webm|m4v)$/i.test(e.name);
+        if (junk) junkCount++;
+        else { if (video) videos++; bytes += e.size || 0; }
+        var row = el(e.isDir ? 'button' : 'div', { class: 'ff-qfile' + (e.isDir ? ' ff-qdir' : '') + (junk ? ' ff-qjunk' : ''), title: junk ? T('样片 / 广告 / 杂项文件，保存后会删掉') : '' }, [
+          icon(e.isDir ? 'folder' : video ? 'movie' : 'description'),
+          el('span', { class: 'ff-qname', text: e.name }),
+          junk ? el('span', { class: 'ff-qtag', text: T('会删掉') }) : null,
+          el('span', { class: 'ff-dim', text: e.isDir ? (e.items ? T('{n} 项', { n: e.items }) : '') : fileSize(e.size) }),
+        ]);
+        if (e.isDir) row.addEventListener('click', function () { browse(panel, r, link, btn, path.concat([{ fid: e.fid, name: e.name, junk: junk }])); });
+        rows.appendChild(row);
+      });
+      if (!res.entries.length) rows.appendChild(el('div', { class: 'ff-dim ff-small', text: T('这个文件夹是空的') }));
+      panel.appendChild(rows);
+      var summary = [T('{n} 项', { n: res.entries.length }), videos ? T('{n} 个视频', { n: videos }) : null, bytes ? gb(bytes) : null,
+        junkCount ? T('{n} 个无用文件保存后删掉', { n: junkCount }) : null].filter(Boolean).join(' · ');
+      var save = el('button', { class: 'ff-btn' }, [icon('cloud_download'), el('span', { text: T('存到夸克') })]);
+      save.addEventListener('click', function () {
+        save.disabled = true; save.lastChild.textContent = T('保存中…');
+        api('POST', 'quark/save', { id: link.id, query: r.query }).then(function (res2) {
+          link.__saved = true;
+          markSaved(btn);
+          panel.remove();
+          toast(res2.message || T('已存到夸克'), { label: T('查看下载任务'), run: showTasks });
+          api('GET', 'tasks').then(function (tasks) { if (drawer) { drawer.cache.tasks = tasks; refreshTaskCount(); } }).catch(function () {});
+        }).catch(function (e) {
+          save.disabled = false; save.lastChild.textContent = T('存到夸克');
+          toast(e.message, null, true);
+        });
+      });
+      panel.appendChild(el('div', { class: 'ff-qfoot' }, [
+        el('span', { class: 'ff-dim ff-small', text: summary + (path.length > 1 ? T('（当前文件夹）') : '') }),
+        el('span', { class: 'ff-dim ff-small ff-qwhere', text: T('存进「来自：分享/{folder}」', { folder: r.folder || '' }) }),
+        save,
+      ]));
+    }).catch(function (e) {
+      if (!panel.isConnected) return;
+      panel.innerHTML = '';
+      panel.appendChild(el('div', { class: 'ff-msg ff-error', text: e.message }));
+    });
+  }
+
+  // 小文件（图片、txt）用 KB / MB，免得都显示成 0.0 GB
+  function fileSize(n) {
+    if (!n) return '';
+    if (n >= 1e9) return gb(n);
+    return n >= 1e6 ? (n / 1048576).toFixed(n >= 1e8 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function markSaved(btn) {
+    btn.disabled = true;
+    btn.classList.add('ff-sent');
+    btn.replaceChild(icon('check'), btn.firstChild);
+    btn.lastChild.textContent = T('已存到夸克');
   }
 
   // 版本标签：优选、分辨率、HDR、编码等
@@ -461,7 +637,7 @@
   function markSent(btn) {
     btn.disabled = true;
     btn.classList.add('ff-sent');
-    btn.firstChild.textContent = 'check';
+    btn.replaceChild(icon('check'), btn.firstChild);
     btn.lastChild.textContent = T('已交给迅雷');
   }
 
@@ -511,8 +687,14 @@
       c.speed = el('span', { class: 'ff-speed' });
       c.msg = el('div', { class: 'ff-tmsg' });
       c.remove = el('button', { class: 'ff-icon-btn ff-tremove', title: T('移除任务（不删除已下载的文件）'), 'aria-label': T('移除'), onclick: function () {
+        // 宿主可以接管"取消下载"（独立版：删除迅雷已下载的部分）；返回 false 表示用户放弃
+        var cancel = false;
+        if (cancelHook() && isCancellable(c.t || t)) {
+          if (!cancelHook()(c.t || t)) return;
+          cancel = true;
+        }
         c.node.classList.add('ff-leave');
-        api('POST', 'tasks/' + t.id + '/dismiss').then(load).catch(function (e) { c.node.classList.remove('ff-leave'); toast(e.message, null, true); });
+        api('POST', 'tasks/' + t.id + '/dismiss' + (cancel ? '?cancel=true' : '')).then(load).catch(function (e) { c.node.classList.remove('ff-leave'); toast(e.message, null, true); });
       } }, [icon('close')]);
       c.node = el('div', { class: 'ff-tcard' }, [
         el('div', { class: 'ff-thead' }, [
@@ -527,7 +709,26 @@
       return c;
     }
 
+    function cancelHook() { return window.FireFlyApp && window.FireFlyApp.cancelDownload; }
+    function isCancellable(t) { return t.state === 'Submitted' || t.state === 'Downloading' || t.state === 'Stalled'; }
+
     function updateTask(c, t) {
+      c.t = t;
+      if (t.downloader === 'quark') {
+        c.node.className = 'ff-tcard ff-done ff-tquark';
+        c.badge.innerHTML = '';
+        c.badge.appendChild(icon('cloud_done'));
+        c.badge.appendChild(document.createTextNode(T('已存到夸克')));
+        c.stats.textContent = t.bytesTotal ? gb(t.bytesTotal) : '';
+        c.speed.textContent = '';
+        c.bar.style.width = '100%';
+        c.msg.textContent = T.server(t.message) || '';
+        c.msg.style.display = t.message ? '' : 'none';
+        c.remove.title = T('从列表里移除（不影响夸克网盘里的文件）');
+        c.remove.style.visibility = '';
+        return;
+      }
+      c.remove.title = cancelHook() && isCancellable(t) ? T('取消下载并删除已下载的部分') : T('移除任务（不删除已下载的文件）');
       var pct = t.state === 'Done' ? 100 : t.bytesTotal ? Math.min(100, Math.floor(t.bytesDone * 100 / t.bytesTotal)) : 0;
       c.node.className = 'ff-tcard ff-' + t.state.toLowerCase();
       c.badge.innerHTML = '';

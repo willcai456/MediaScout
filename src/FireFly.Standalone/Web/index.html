@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15171b">
+  <title>Media Scout</title>
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+  <link rel="stylesheet" href="/FireFly/web/firefly.css">
+  <link rel="stylesheet" href="/FireFly/web/standalone.css">
+</head>
+<body class="ffs-home">
+  <noscript>Media Scout 需要启用 JavaScript。</noscript>
+  <script src="/FireFly/web/shim.js"></script>
+  <script src="/FireFly/web/firefly-i18n.js"></script>
+  <script src="/FireFly/web/firefly.js"></script>
+  <script src="/FireFly/web/firefly-drawer.js"></script>
+  <script src="/FireFly/web/firefly-hot.js"></script>
+  <script src="/FireFly/web/firefly-detail.js"></script>
+  <script>
+    // 首次打开（没有可恢复的页面）时直接进榜单
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () { if (!document.querySelector('.ff-page')) window.FireFlyApp.enter(); }, 0);
+    });
+  </script>
+</body>
+</html>

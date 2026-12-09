@@ -1,0 +1,106 @@
+/* 萤火虫独立版：页面底色、设置页、登录页，以及替代 Jellyfin 网页组件的基础样式。和插件同一套深色配色。 */
+:root { color-scheme: dark; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: #101114; color: #e8e8e8; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif; font-size: 15px; -webkit-font-smoothing: antialiased; }
+a { color: #f5b301; }
+.material-icons { display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; font-size: 24px; line-height: 1; vertical-align: middle; overflow: hidden; }
+.material-icons svg { width: 1em; height: 1em; display: block; }
+a.ff-btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.ff-icon-only svg { width: 20px; height: 20px; display: block; }
+.ffs-busy, .ffs-busy * { cursor: progress !important; }
+
+/* 提示条 */
+.ffs-toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 20000; background: #262a31; color: #e8e8e8; border: 1px solid #3a3e46; border-left: 3px solid #21d07a; padding: 10px 18px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.ffs-toast-bad { border-left-color: #ff5a5a; }
+
+/* 顶栏（设置页） */
+.ffs-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: #15171b; border-bottom: 1px solid #24272d; }
+.ffs-bar-title { flex: 1; font-size: 1.1em; font-weight: 600; }
+.ffs-main { max-width: 920px; margin: 0 auto; padding: 20px 24px 80px; }
+
+/* 卡片和表单 */
+.ffs-card { background: #15171b; border: 1px solid #24272d; border-radius: 12px; padding: 18px 22px; margin: 0 0 18px; }
+.ffs-card h2 { margin: 0 0 6px; font-size: 1.2em; }
+.ffs-desc { color: #9aa0a6; margin: 0 0 14px; line-height: 1.6; font-size: .92em; }
+.ffs-dim { margin: 14px 0 0; font-size: .82em; word-break: break-all; }
+.ffs-field { display: block; margin: 0 0 12px; }
+.ffs-field > span { display: block; margin-bottom: 5px; font-size: .92em; color: #c9ccd1; }
+.ffs-field small { display: block; margin-top: 4px; color: #8a9099; }
+.ffs-check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 6px; color: #c9ccd1; font-size: .92em; line-height: 1.5; cursor: pointer; }
+.ffs-check input { margin-top: 3px; width: 16px; height: 16px; flex: none; accent-color: #52b54b; }
+.ffs-narrow input { max-width: 160px; }
+.ffs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ffs-inline { margin-top: 16px; padding-top: 14px; border-top: 1px solid #24272d; }
+.ffs-status { font-size: .9em; color: #9aa0a6; }
+.ffs-status.ffs-ok { color: #21d07a; }
+.ffs-status.ffs-bad { color: #ff8a80; }
+.ffs-addresses { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: .92em; color: #c9ccd1; }
+.ffs-addresses a { font-family: ui-monospace, Menlo, monospace; }
+.ffs-banner { background: rgba(245,179,1,.12); border: 1px solid rgba(245,179,1,.4); color: #f5d27a; border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; }
+
+input[type=text], input[type=url], input[type=password], input[type=number], input[type=search]:not(.ff-search-input), select, textarea {
+  box-sizing: border-box; width: 100%; background: #0d0e11; color: #e8e8e8; border: 1px solid #3a3e46; border-radius: 6px; padding: 8px 10px; font: inherit; outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: #f5b301; }
+input[type=checkbox] { accent-color: #f5b301; width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
+
+/* 插件配置页（原本靠 Jellyfin 的网页组件和样式） */
+.ffs-plugin { padding-top: 6px; }
+.ffs-plugin .content-primary > h2 { display: none; }
+.ffs-label { display: block; margin: 0 0 5px; font-size: .92em; color: #c9ccd1; }
+.inputContainer, .selectContainer, .checkboxContainer { margin: 0 0 14px; }
+.fieldDescription { color: #8a9099; font-size: .85em; margin-top: 4px; line-height: 1.5; }
+.raised.button-submit { background: #f5b301; color: #111; border: 0; border-radius: 6px; padding: 8px 22px; font: inherit; font-weight: 600; cursor: pointer; }
+#FireFlyConfigPage .ffc-btn:hover, #FireFlyConfigPage .ffc-nav a:hover { border-color: #f5b301 !important; }
+#FireFlyConfigPage .ffc-savebar { position: sticky; bottom: 0; background: #15171b; padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #24272d; }
+#FireFlyConfigPage .ffc-modal:not([hidden]) { z-index: 15000; }
+
+/* 登录 / 未开放 */
+.ffs-center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+.ffs-login { width: 100%; max-width: 380px; text-align: center; }
+.ffs-login h1 { font-size: 1.3em; margin: 10px 0 18px; }
+.ffs-login .ffs-field { text-align: left; }
+.ffs-login .ff-btn { width: 100%; padding: 9px; margin-top: 4px; }
+.ffs-login .ffs-status { margin-top: 10px; min-height: 1.2em; }
+
+@media (max-width: 640px) {
+  .ffs-bar, .ffs-main { padding-left: 14px; padding-right: 14px; }
+  .ff-page-head { flex-wrap: wrap; padding: 10px 14px !important; }
+  .ff-page-head .ff-search { order: 10; flex-basis: 100%; }
+  .ff-view { padding-left: 14px !important; padding-right: 14px !important; }
+}
+#FireFlyConfigPage .ffc-btn-primary { background: #f5b301 !important; color: #111 !important; border-color: #f5b301 !important; }
+
+/* 首页：三个入口 */
+.ffs-landing { min-height: 100vh; background: radial-gradient(ellipse at 50% -10%, #2a2410 0%, #101114 55%); }
+.ffs-landing-gear { position: fixed; top: 18px; right: 20px; color: #9aa0a6; padding: 8px; border-radius: 50%; display: flex; }
+.ffs-landing-gear:hover { color: #f5b301; background: rgba(255,255,255,.06); }
+.ffs-landing-main { max-width: 1040px; margin: 0 auto; padding: 14vh 24px 60px; text-align: center; }
+.ffs-landing-title { font-size: 2.2em; font-weight: 700; margin: 0 0 6px; letter-spacing: .04em; }
+.ffs-landing-sub { color: #8a9099; margin: 0 0 44px; font-size: .95em; }
+.ffs-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.ffs-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 38px 20px 30px; border-radius: 18px; background: #17191e; border: 1px solid #262a31; color: #e8e8e8; text-decoration: none; transition: transform .18s, border-color .18s, background .18s; }
+.ffs-tile:hover, .ffs-tile:focus-visible { transform: translateY(-4px); border-color: var(--tile); background: #1c1f25; outline: none; }
+.ffs-tile-icon { width: 84px; height: 84px; border-radius: 24px; display: flex; align-items: center; justify-content: center; color: var(--tile); background: color-mix(in srgb, var(--tile) 14%, transparent); margin-bottom: 8px; }
+.ffs-tile-text { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ffs-tile-name { font-size: 1.35em; font-weight: 600; }
+.ffs-tile-desc { color: #8a9099; font-size: .9em; }
+.ffs-tile-state { font-size: .78em; color: #8a9099; margin-top: 6px; min-height: 1.2em; }
+.ffs-tile-state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; opacity: .9; }
+.ffs-tile-state:empty::before { display: none; }
+.ffs-up { color: #21d07a; }
+.ffs-down { color: #ff8a80; }
+.ffs-tile-emby { --tile: #52b54b; }
+.ffs-tile-find { --tile: #f5b301; }
+.ffs-tile-lib { --tile: #5aa9ff; }
+@media (max-width: 720px) {
+  .ffs-landing-main { padding-top: 9vh; }
+  .ffs-tiles { grid-template-columns: 1fr; gap: 14px; }
+  .ffs-tile { flex-direction: row; text-align: left; padding: 18px 20px; gap: 16px; }
+  .ffs-tile-icon { width: 56px; height: 56px; border-radius: 16px; margin: 0; flex: none; }
+  .ffs-tile-icon svg { width: 30px; height: 30px; }
+  .ffs-tile-name { font-size: 1.15em; }
+  .ffs-tile-text { align-items: flex-start; gap: 2px; }
+  .ffs-tile-state { margin: 2px 0 0; }
+}
+.ffs-desc code { background: #262a31; padding: 1px 5px; border-radius: 4px; color: #f5d27a; }

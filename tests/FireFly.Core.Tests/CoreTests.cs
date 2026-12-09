@@ -541,7 +541,7 @@ public sealed class TempDir : IDisposable
     public void Dispose() => Directory.Delete(Path, true);
 }
 
-public class DownloadTests
+public partial class DownloadTests
 {
     private static readonly RulesDocument Rules = RulesLoader.LoadDefault();
     private const long Mb = 1 << 20;
@@ -750,6 +750,427 @@ public class DownloadTests
         Assert.True(System.IO.File.Exists(System.IO.Path.Combine(host.Paths.MovieRoot!, "沙丘 (2021)", "沙丘 (2021).mkv")));
         Assert.False(Directory.Exists(releaseDir));
         Assert.True(Directory.Exists(downloads));
+    }
+
+    private const string SintelHash = "08ADA5A7A6183AAE1E09D831DF6748D566095A10";
+
+    private static Release Sintel => new()
+    {
+        InfoHash = SintelHash,
+        Name = "Sintel",
+        DisplayName = "Sintel (2010) 1080p",
+        Magnet = "magnet:?xt=urn:btih:" + SintelHash,
+        Files = new[] { new ReleaseFile("Sintel/Sintel.mkv", 120 * Mb), new ReleaseFile("Sintel/Sintel.en.srt", 1) },
+    };
+
+    private static (DownloadWatcher Watcher, FireFlyApp App, JsonStore<TaskList> Store, Action<TimeSpan> Advance) CancelSetup(TempDir dir, string downloads)
+    {
+        var store = new JsonStore<TaskList>(System.IO.Path.Combine(dir.Path, "state", "tasks.json"));
+        var downloader = new MacThunderDownloader(() => downloads, () => Rules, (_, _) => Task.FromResult(0), (_, _) => Task.CompletedTask);
+        var clock = DateTimeOffset.UtcNow;
+        var watcher = new DownloadWatcher(store, downloader, new Archiver(new FakeHost(dir.Path, dir.Path), () => Rules), now: () => clock);
+        return (watcher, new FireFlyApp(store, downloader), store, step => clock += step);
+    }
+
+    private static void ThunderSkeleton(string folder, string marker)
+    {
+        Directory.CreateDirectory(folder);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, marker), "{}");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "Sintel.mkv"), "partial");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, ".Sintel.mkv.js"), "{}");
+    }
+
+    [Fact]
+    public async Task CancelDeletesPartialDownloadAndSweepsWhatThunderRecreates()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var (watcher, app, store, advance) = CancelSetup(dir, downloads);
+        var task = await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "Sintel", Year = 2010 }, Sintel, default);
+
+        var byHash = System.IO.Path.Combine(downloads, "Sintel.2010.renamed");
+        ThunderSkeleton(byHash, "." + SintelHash + ".js");
+        var other = System.IO.Path.Combine(downloads, "Other");
+        ThunderSkeleton(other, ".1111111111111111111111111111111111111111.js");
+        var sameNameNoMarker = System.IO.Path.Combine(downloads, "Sintel (2010) 1080p");
+        Directory.CreateDirectory(sameNameNoMarker);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(sameNameNoMarker, "mine.txt"), "keep");
+
+        Assert.True(app.Dismiss(task.Id, cancel: true));
+
+        Assert.Empty(app.ListTasks());
+        Assert.False(Directory.Exists(byHash));
+        Assert.True(Directory.Exists(other));
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(sameNameNoMarker, "mine.txt")));
+        Assert.Single(store.Read(l => l.Cancelled.ToList()));
+
+        // 迅雷刚被删完会按种子名重建一次空壳
+        var rebuilt = System.IO.Path.Combine(downloads, "Sintel");
+        ThunderSkeleton(rebuilt, ".magent_" + SintelHash + ".torrent");
+        advance(TimeSpan.FromSeconds(10));
+        watcher.Tick();
+        Assert.False(Directory.Exists(rebuilt));
+        Assert.True(Directory.Exists(other));
+
+        advance(TimeSpan.FromHours(25));
+        watcher.Tick();
+        Assert.Empty(store.Read(l => l.Cancelled.ToList()));
+        ThunderSkeleton(rebuilt, "." + SintelHash + ".js");
+        watcher.Tick();
+        Assert.True(Directory.Exists(rebuilt));
+    }
+
+    [Fact]
+    public async Task CancelDeletesLooseSingleFileDownload()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var (_, app, _, _) = CancelSetup(dir, downloads);
+        var task = await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "沙丘", Year = 2021 }, Movie, default);
+        Directory.CreateDirectory(downloads);
+        foreach (var f in new[] { "Dune.2021.2160p.mkv", ".Dune.2021.2160p.mkv.js", ".H1.js", "Other.mkv" })
+        {
+            System.IO.File.WriteAllText(System.IO.Path.Combine(downloads, f), "x");
+        }
+
+        Assert.True(app.Dismiss(task.Id, cancel: true));
+
+        Assert.Equal(new[] { "Other.mkv" }, Directory.GetFileSystemEntries(downloads).Select(System.IO.Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task DismissWithoutCancelKeepsFilesAndResubmitStopsSweeping()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var (watcher, app, store, advance) = CancelSetup(dir, downloads);
+        var query = new MediaQuery { Kind = MediaKind.Movie, Title = "Sintel", Year = 2010 };
+        var folder = System.IO.Path.Combine(downloads, "Sintel");
+
+        var first = await app.SubmitAsync(query, Sintel, default);
+        ThunderSkeleton(folder, "." + SintelHash + ".js");
+        Assert.True(app.Dismiss(first.Id));
+        Assert.True(Directory.Exists(folder));
+        Assert.Empty(store.Read(l => l.Cancelled.ToList()));
+
+        var second = await app.SubmitAsync(query, Sintel, default);
+        Assert.True(app.Dismiss(second.Id, cancel: true));
+        Assert.False(Directory.Exists(folder));
+
+        await app.SubmitAsync(query, Sintel, default);
+        Assert.Empty(store.Read(l => l.Cancelled.ToList()));
+        ThunderSkeleton(folder, "." + SintelHash + ".js");
+        advance(TimeSpan.FromSeconds(10));
+        watcher.Tick();
+        Assert.True(Directory.Exists(folder));
+    }
+
+    [Fact]
+    public async Task CancelOnFinishedTaskOnlyRemovesIt()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var (_, app, store, _) = CancelSetup(dir, downloads);
+        var task = await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "Sintel", Year = 2010 }, Sintel, default);
+        store.Update(l => l.Tasks[0].State = TaskState.Failed);
+        var folder = System.IO.Path.Combine(downloads, "Sintel");
+        ThunderSkeleton(folder, "." + SintelHash + ".js");
+
+        Assert.True(app.Dismiss(task.Id, cancel: true));
+
+        Assert.True(Directory.Exists(folder));
+        Assert.Empty(store.Read(l => l.Cancelled.ToList()));
+    }
+
+    [Fact]
+    public void HandoffWaitsWhileThunderStillWritesAFile()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var archiver = new Archiver(new FakeHost(dir.Path, dir.Path), () => Rules);
+        var folderVideo = dir.File(System.IO.Path.Combine("dl", "Show", "E01.mkv"), 120 * Mb);
+        dir.File(System.IO.Path.Combine("dl", "Show", "E02.mkv"), 120 * Mb);
+        var folderMarker = dir.File(System.IO.Path.Combine("dl", "Show", ".E02.mkv.js"), 2);
+        var looseVideo = dir.File(System.IO.Path.Combine("dl", "Loose.mkv"), 120 * Mb);
+        var looseMarker = dir.File(System.IO.Path.Combine("dl", ".Loose.mkv.js"), 2);
+
+        Assert.Throws<HandoffNotReadyException>(() => archiver.Handoff(new[] { folderVideo }, downloads, inbox));
+        Assert.Throws<HandoffNotReadyException>(() => archiver.Handoff(new[] { looseVideo }, downloads, inbox));
+
+        System.IO.File.Delete(folderMarker);
+        System.IO.File.Delete(looseMarker);
+        Assert.Single(archiver.Handoff(new[] { folderVideo }, downloads, inbox).Moved);
+        Assert.Single(archiver.Handoff(new[] { looseVideo }, downloads, inbox).Moved);
+    }
+
+    [Theory]
+    [InlineData(".Sintel.mkv.js", true)]
+    [InlineData(".沙丘 (2021).mp4.js", true)]
+    [InlineData("." + SintelHash + ".js", false)]
+    [InlineData(".sintel.js.bak", false)]
+    [InlineData("Sintel.mkv.js", false)]
+    [InlineData(".js", false)]
+    [InlineData(".ABCDEF.js", false)]
+    public void RecognisesThunderProgressMarker(string name, bool expected) =>
+        Assert.Equal(expected, ThunderTaskFolder.IsProgressMarker(name));
+
+    [Fact]
+    public void ProgressMarkerKeepsFullSizeFileUnfinished()
+    {
+        using var dir = new TempDir();
+        var video = dir.File(System.IO.Path.Combine("Sintel", "Sintel.mkv"), 120 * Mb);
+        var marker = dir.File(System.IO.Path.Combine("Sintel", ".Sintel.mkv.js"), 2);
+        var expected = new[] { new ReleaseFile("Sintel/Sintel.mkv", 120 * Mb) };
+
+        var downloading = MacThunderDownloader.ProbeByFileList(expected, new[] { new FileInfo(video), new FileInfo(marker) }, Rules);
+        Assert.False(downloading.Complete);
+        Assert.Equal(120 * Mb, downloading.BytesDone);
+
+        var byName = MacThunderDownloader.ProbeByReleaseName(Sintel with { Files = Array.Empty<ReleaseFile>(), SizeBytes = 120 * Mb }, new[] { new FileInfo(video), new FileInfo(marker) }, Rules);
+        Assert.False(byName.Complete);
+
+        System.IO.File.Delete(marker);
+        Assert.True(MacThunderDownloader.ProbeByFileList(expected, new[] { new FileInfo(video) }, Rules).Complete);
+    }
+
+    private static (DownloadWatcher Watcher, FireFlyApp App, FakeHost Host, Func<DateTimeOffset, DateTimeOffset> Advance) HandoffSetup(TempDir dir, string downloads, string inbox)
+    {
+        var host = new FakeHost(System.IO.Path.Combine(dir.Path, "Movies"), System.IO.Path.Combine(dir.Path, "TV"));
+        var store = new JsonStore<TaskList>(System.IO.Path.Combine(dir.Path, "state", "tasks.json"));
+        var downloader = new MacThunderDownloader(() => downloads, () => Rules, (_, _) => Task.FromResult(0), (_, _) => Task.CompletedTask);
+        var app = new FireFlyApp(store, downloader);
+        var clock = DateTimeOffset.UtcNow;
+        var watcher = new DownloadWatcher(store, downloader, new Archiver(host, () => Rules), new WatcherOptions { HandoffDir = () => inbox }, () => clock);
+        return (watcher, app, host, step => clock = clock + (step - DateTimeOffset.MinValue));
+    }
+
+    [Fact]
+    public async Task HandoffMovesReleaseUnderTheCleanEnglishName()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var (watcher, app, host, advance) = HandoffSetup(dir, downloads, inbox);
+        await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "沙丘", Year = 2021, TmdbId = "438631", OriginalLanguage = "en", EnglishTitle = "Dune" }, Movie, default);
+
+        var release = System.IO.Path.Combine(downloads, "Dune.2021.2160p.国英双语");
+        Directory.CreateDirectory(release);
+        using (var fs = new FileStream(System.IO.Path.Combine(release, "Dune.2021.2160p.mkv"), FileMode.Create)) { fs.SetLength(100 * Mb); }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(release, "Dune.2021.2160p.chs.srt"), "1");
+
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+
+        var task = app.ListTasks()[0];
+        Assert.Equal(TaskState.Done, task.State);
+        var moved = System.IO.Path.Combine(inbox, "Dune (2021)");
+        Assert.Equal(new[] { moved }, task.ArchivedPaths);
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(moved, "Dune (2021).mkv")));
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(moved, "Dune (2021).chs.srt")));
+        Assert.False(Directory.Exists(release));
+        Assert.False(Directory.Exists(System.IO.Path.Combine(inbox, ".firefly-incoming")));
+        Assert.False(Directory.Exists(host.Paths.MovieRoot!));
+        Assert.Equal(0, host.Refreshes);
+    }
+
+    [Fact]
+    public async Task HandoffMovesLooseFileWithSubtitleAndAvoidsNameClash()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var (watcher, app, _, advance) = HandoffSetup(dir, downloads, inbox);
+        await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "沙丘", Year = 2021 }, Movie, default);
+
+        Directory.CreateDirectory(System.IO.Path.Combine(inbox, "沙丘 (2021)"));
+        System.IO.File.WriteAllText(System.IO.Path.Combine(inbox, "沙丘 (2021)", "沙丘 (2021).mkv"), "older");
+        Directory.CreateDirectory(downloads);
+        using (var fs = new FileStream(System.IO.Path.Combine(downloads, "Dune.2021.2160p.mkv"), FileMode.Create)) { fs.SetLength(100 * Mb); }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(downloads, "Dune.2021.2160p.chs.srt"), "1");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(downloads, "Other.Movie.srt"), "other");
+
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+
+        Assert.Equal(TaskState.Done, app.ListTasks()[0].State);
+        Assert.Equal("older", System.IO.File.ReadAllText(System.IO.Path.Combine(inbox, "沙丘 (2021)", "沙丘 (2021).mkv")));
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(inbox, "沙丘 (2021) - 2", "沙丘 (2021).mkv")));
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(inbox, "沙丘 (2021) - 2", "沙丘 (2021).chs.srt")));
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(downloads, "Other.Movie.srt")));
+    }
+
+    [Fact]
+    public async Task HandoffWaitsWhileThunderTempFilesRemainInRelease()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var (watcher, app, _, advance) = HandoffSetup(dir, downloads, inbox);
+        await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "沙丘", Year = 2021 }, Movie, default);
+
+        var release = System.IO.Path.Combine(downloads, "Dune.2021.2160p");
+        Directory.CreateDirectory(release);
+        using (var fs = new FileStream(System.IO.Path.Combine(release, "Dune.2021.2160p.mkv"), FileMode.Create)) { fs.SetLength(100 * Mb); }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(release, "Extras.mkv.xltd"), "partial");
+
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+
+        var waiting = app.ListTasks()[0];
+        Assert.Equal(TaskState.Downloading, waiting.State);
+        Assert.Contains("Extras.mkv.xltd", waiting.Message);
+        Assert.True(Directory.Exists(release));
+        Assert.False(Directory.Exists(System.IO.Path.Combine(inbox, "沙丘 (2021)")));
+
+        System.IO.File.Delete(System.IO.Path.Combine(release, "Extras.mkv.xltd"));
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+        Assert.Equal(TaskState.Done, app.ListTasks()[0].State);
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(inbox, "沙丘 (2021)", "沙丘 (2021).mkv")));
+    }
+
+    [Fact]
+    public async Task HandoffKeepsOnlyRealVideosAndTheirSubtitles()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var (watcher, app, _, advance) = HandoffSetup(dir, downloads, inbox);
+        await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Series, Title = "王冠", Year = 2016, Season = 1, OriginalLanguage = "en", EnglishTitle = "The Crown" }, Movie with { Name = "The.Crown.S01.1080p", SizeBytes = 200 * Mb, Files = new[] { new ReleaseFile("The.Crown.S01.1080p/The.Crown.S01E01.mkv", 100 * Mb), new ReleaseFile("The.Crown.S01.1080p/The.Crown.S01E02.mkv", 100 * Mb) } }, default);
+
+        const string r = "dl/The.Crown.S01.1080p";
+        void Big(string rel) { using var fs = new FileStream(System.IO.Path.Combine(dir.Path, rel), FileMode.Create); fs.SetLength(100 * Mb); }
+        Directory.CreateDirectory(System.IO.Path.Combine(dir.Path, r, "Sample"));
+        Directory.CreateDirectory(System.IO.Path.Combine(dir.Path, r, "Subs"));
+        Big(r + "/The.Crown.S01E01.mkv");
+        Big(r + "/The.Crown.S01E02.mkv");
+        Big(r + "/Sample/The.Crown.S01E01.mkv");
+        Big(r + "/The.Crown.S01.sample.mkv");
+        dir.File(r + "/The.Crown.S01E01.chs.srt", 10);
+        dir.File(r + "/The.Crown.S01E02.nfo", 10);
+        dir.File(r + "/【更多资源】广告.mp4", 2 * Mb);
+        dir.File(r + "/更多资源.txt", 10);
+        dir.File(r + "/网址.url", 10);
+        dir.File(r + "/poster.jpg", 10);
+        dir.File(r + "/Subs/Other.srt", 10);
+        Big(r + "/The.Crown.S01.trailer.mp4");
+        Big(r + "/【广告】更多资源.mp4");
+        dir.File(r + "/.ABCDEF.js", 10);
+        dir.File(r + "/.magent_X.torrent", 10);
+
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+        advance(DateTimeOffset.MinValue.AddSeconds(10));
+        watcher.Tick();
+
+        var task = app.ListTasks()[0];
+        Assert.Equal(TaskState.Done, task.State);
+        Assert.Contains("清理了 12 个", task.Message);
+        var moved = System.IO.Path.Combine(inbox, "The Crown (2016) 外语");
+        var left = Directory.EnumerateFiles(moved, "*", SearchOption.AllDirectories).Select(f => System.IO.Path.GetRelativePath(moved, f)).OrderBy(x => x, StringComparer.Ordinal);
+        Assert.Equal(new[] { "Season 01/The Crown S01E01.chs.srt", "Season 01/The Crown S01E01.mkv", "Season 01/The Crown S01E02.mkv" }, left);
+        Assert.Equal(new[] { System.IO.Path.Combine(moved, "Season 01") }, Directory.EnumerateDirectories(moved));
+    }
+
+    [Fact]
+    public void HandoffReplacesSiteNameWithTheKidsMovieName()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var archiver = new Archiver(new FakeHost(dir.Path, dir.Path), () => Rules);
+        var video = dir.File(System.IO.Path.Combine("dl", "[www.domp4.cc]空中大灌篮.1996", "[www.domp4.cc]空中大灌篮.1996.BD1080p.mp4"), 120 * Mb);
+        dir.File(System.IO.Path.Combine("dl", "[www.domp4.cc]空中大灌篮.1996", "www.domp4.cc.url"), 10);
+        var query = new MediaQuery { Kind = MediaKind.Movie, Title = "空中大灌篮", Year = 1996, OriginalLanguage = "en", EnglishTitle = "Space Jam", Kids = true };
+
+        var result = archiver.Handoff(new[] { video }, downloads, inbox, query);
+
+        var moved = System.IO.Path.Combine(inbox, "Space Jam (1996) 儿童电影");
+        Assert.Equal(new[] { moved }, result.Moved);
+        Assert.Equal(new[] { System.IO.Path.Combine(moved, "Space Jam (1996).mp4") }, Directory.EnumerateFiles(moved, "*", SearchOption.AllDirectories));
+        Assert.Equal(new[] { moved }, Directory.EnumerateFileSystemEntries(inbox));
+    }
+
+    [Fact]
+    public void HandoffMergesANewSeasonIntoTheShowFolderStillInTheInbox()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var archiver = new Archiver(new FakeHost(dir.Path, dir.Path), () => Rules);
+        dir.File(System.IO.Path.Combine("inbox", "繁花 (2023) 华语", "Season 01", "繁花 S01E01.mkv"), 10);
+        var e2 = dir.File(System.IO.Path.Combine("dl", "繁花.2023.4K", "繁花.S01E02.mkv"), 120 * Mb);
+        var e3 = dir.File(System.IO.Path.Combine("dl", "繁花.2023.4K", "繁花.S01E03.mkv"), 120 * Mb);
+        var query = new MediaQuery { Kind = MediaKind.Series, Title = "繁花", Year = 2023, Season = 1, OriginalLanguage = "zh", Kids = false };
+
+        archiver.Handoff(new[] { e2, e3 }, downloads, inbox, query);
+
+        var show = System.IO.Path.Combine(inbox, "繁花 (2023) 华语");
+        var files = Directory.EnumerateFiles(show, "*", SearchOption.AllDirectories).Select(f => System.IO.Path.GetRelativePath(show, f)).OrderBy(x => x, StringComparer.Ordinal);
+        Assert.Equal(new[] { "Season 01/繁花 S01E01.mkv", "Season 01/繁花 S01E02.mkv", "Season 01/繁花 S01E03.mkv" }, files);
+        Assert.Single(Directory.EnumerateDirectories(inbox));
+    }
+
+    [Fact]
+    public async Task HandoffLeavesDownloadAloneWhenItHasNoRealVideo()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var inbox = System.IO.Path.Combine(dir.Path, "inbox");
+        var (watcher, app, _, advance) = HandoffSetup(dir, downloads, inbox);
+        await app.SubmitAsync(new MediaQuery { Kind = MediaKind.Movie, Title = "沙丘", Year = 2021 }, Movie, default);
+
+        // 完成判断只看达到大小的视频；这里唯一的大视频是样片
+        var release = System.IO.Path.Combine(downloads, "Dune.2021");
+        Directory.CreateDirectory(release);
+        using (var fs = new FileStream(System.IO.Path.Combine(release, "Dune.2021.mkv"), FileMode.Create)) { fs.SetLength(100 * Mb); }
+        var archiver = new Archiver(new FakeHost(dir.Path, dir.Path), () => Rules);
+        System.IO.File.Move(System.IO.Path.Combine(release, "Dune.2021.mkv"), System.IO.Path.Combine(release, "sample-dune.mkv"));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => archiver.Handoff(new[] { System.IO.Path.Combine(release, "sample-dune.mkv") }, downloads, inbox));
+        Assert.Contains("没有找到正片", ex.Message);
+        Assert.True(System.IO.File.Exists(System.IO.Path.Combine(release, "sample-dune.mkv")));
+        Assert.False(Directory.Exists(System.IO.Path.Combine(inbox, "Dune.2021")));
+    }
+
+    [Theory]
+    [InlineData("Sample/Dune.2021.mkv", true)]
+    [InlineData("Samples/x.mkv", true)]
+    [InlineData("Dune.2021.sample.mkv", true)]
+    [InlineData("sample-dune.mkv", true)]
+    [InlineData("Sample.mkv", true)]
+    [InlineData("Dune.2021.2160p.mkv", false)]
+    [InlineData("The.Sample.Collector.2020.mkv", false)]
+    [InlineData("Season 01/Samples.Of.Life.S01E01.mkv", false)]
+    [InlineData("Trailers/Dune.mkv", true)]
+    [InlineData("Dune.2021.Trailer2.mp4", true)]
+    [InlineData("Trailer.Park.Boys.S01E01.mkv", false)]
+    [InlineData("流浪地球2.样片.mp4", true)]
+    [InlineData("流浪地球2 预告片.mp4", true)]
+    [InlineData("【广告】更多资源.mp4", true)]
+    [InlineData("流浪地球2.2023.2160p.mkv", false)]
+    public void SampleDetection(string path, bool expected) =>
+        Assert.Equal(expected, Archiver.IsSample(path.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+
+    [Fact]
+    public void HandoffRefusesInboxInsideDownloadFolder()
+    {
+        using var dir = new TempDir();
+        var downloads = System.IO.Path.Combine(dir.Path, "dl");
+        var video = dir.File(System.IO.Path.Combine("dl", "Dune", "Dune.mkv"), 10);
+        var archiver = new Archiver(new FakeHost(dir.Path, dir.Path), () => Rules);
+        Assert.Throws<InvalidOperationException>(() => archiver.Handoff(new[] { video }, downloads, System.IO.Path.Combine(downloads, "inbox")));
+        Assert.Throws<InvalidOperationException>(() => archiver.Handoff(new[] { video }, downloads, dir.Path));
+        Assert.True(System.IO.File.Exists(video));
     }
 
     [Fact]

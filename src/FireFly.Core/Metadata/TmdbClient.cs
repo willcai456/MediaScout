@@ -26,6 +26,12 @@ public sealed record TmdbNames(string? OriginalTitle, IReadOnlyList<string> Alte
 {
     /// <summary>TMDb 类型 ID，用来判断资源类型（动漫、纪录片、综艺）。</summary>
     public IReadOnlyList<int> Genres { get; init; } = Array.Empty<int>();
+
+    /// <summary>TMDb 的原始语言（ISO 639-1，如 en、zh、cn = 粤语）。</summary>
+    public string? OriginalLanguage { get; init; }
+
+    /// <summary>英文片名（TMDb 的英语翻译，美国优先；原始语言是英语时用原名）。</summary>
+    public string? EnglishTitle { get; init; }
 }
 
 public sealed record TmdbPageResult(int Page, int TotalPages, int TotalResults, IReadOnlyList<TmdbItem> Items);
@@ -232,7 +238,7 @@ public sealed class TmdbClient
     {
         var seg = Segment(kind);
         var id = Uri.EscapeDataString(tmdbId);
-        var detail = await GetJsonAsync($"/{seg}/{id}", new Dictionary<string, string> { ["append_to_response"] = "alternative_titles" }, DetailTtl, ct).ConfigureAwait(false);
+        var detail = await GetJsonAsync($"/{seg}/{id}", new Dictionary<string, string> { ["append_to_response"] = "alternative_titles,translations" }, DetailTtl, ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(detail);
         return ParseNames(kind, doc.RootElement);
     }
@@ -259,7 +265,18 @@ public sealed class TmdbClient
             .GroupBy(x => x.No!.Value)
             .ToDictionary(g => g.Key, g => g.First().Count!.Value);
         var genres = Arr(r, "genres").Select(g => Int(g, "id")).OfType<int>().ToList();
-        return new TmdbNames(original, list, seasons) { Genres = genres };
+        var language = Str(r, "original_language");
+        var english = Arr(r.TryGetProperty("translations", out var tr) ? tr : default, "translations")
+            .Where(t => Str(t, "iso_639_1") == "en")
+            .OrderBy(t => Str(t, "iso_3166_1") == "US" ? 0 : 1)
+            .Select(t => t.TryGetProperty("data", out var d) ? Str(d, kind == MediaKind.Movie ? "title" : "name")?.Trim() : null)
+            .FirstOrDefault(t => !string.IsNullOrEmpty(t));
+        if (string.IsNullOrEmpty(english) && language == "en")
+        {
+            english = original;
+        }
+
+        return new TmdbNames(original, list, seasons) { Genres = genres, OriginalLanguage = language, EnglishTitle = english };
     }
 
     public async Task<TmdbItem?> DetailAsync(MediaKind kind, string tmdbId, CancellationToken ct)

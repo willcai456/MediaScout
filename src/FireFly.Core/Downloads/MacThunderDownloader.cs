@@ -8,11 +8,54 @@ public interface IDownloader
 {
     string Name { get; }
 
+    /// <summary>存在任务里的下载器名字（见 Downloaders）。</summary>
+    string Key => Downloaders.Thunder;
+
     string DownloadDir { get; }
 
     Task SubmitAsync(Release release, CancellationToken ct);
 
     DownloadProgress Probe(DownloadTask task);
+
+    /// <summary>
+    /// 取消下载并删除已下载的部分。返回 true = 下载器已经处理完；
+    /// false = 下载器做不到（迅雷），由萤火虫自己清理下载目录。
+    /// </summary>
+    bool Cancel(DownloadTask task) => false;
+
+    /// <summary>下载完成、萤火虫移走文件之前调用（qBittorrent：停止做种）。抛异常则这次不移动，下次再试。</summary>
+    void BeforeArchive(DownloadTask task)
+    {
+    }
+
+    /// <summary>文件已经移走之后调用（qBittorrent：从列表里移除任务，保留文件）。</summary>
+    void AfterArchive(DownloadTask task)
+    {
+    }
+}
+
+/// <summary>下载目录：先创建，路径不可写时在提交前明确失败。返回带结尾分隔符的完整路径。</summary>
+internal static class DownloadFolder
+{
+    public static string Prepare(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidOperationException("未配置下载目录");
+        }
+
+        var full = Path.GetFullPath(path);
+        try
+        {
+            Directory.CreateDirectory(full);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"无法创建下载目录：{full}", ex);
+        }
+
+        return full.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+    }
 }
 
 /// <summary>
@@ -51,7 +94,7 @@ public sealed class MacThunderDownloader : IDownloader
             throw new InvalidOperationException("不是磁力链接");
         }
 
-        var savePath = PrepareDownloadDirectory(_downloadDir());
+        var savePath = DownloadFolder.Prepare(_downloadDir());
         await _setSavePath(savePath, ct).ConfigureAwait(false);
 
         var code = await _open(release.Magnet, ct).ConfigureAwait(false);
@@ -112,7 +155,9 @@ public sealed class MacThunderDownloader : IDownloader
                 .Select(s => byName.GetValueOrDefault(name + s))
                 .FirstOrDefault(f => f is not null);
 
-            if (byName.TryGetValue(name, out var final) && temp is null)
+            var downloading = byName.ContainsKey(ThunderTaskFolder.ProgressMarkerFor(name));
+
+            if (byName.TryGetValue(name, out var final) && temp is null && !downloading)
             {
                 done += Math.Min(final.Length, want.Size);
                 if (final.Length >= want.Size)
@@ -140,7 +185,8 @@ public sealed class MacThunderDownloader : IDownloader
             .Select(n => Path.DirectorySeparatorChar + StripWhitespace(n!))
             .ToList();
         var related = files.Where(f => names.Any(n => StripWhitespace(f.FullName).Contains(n, StringComparison.Ordinal))).ToList();
-        var hasTemp = related.Any(f => rules.Thunder.TempSuffixes.Any(s => f.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase)));
+        var hasTemp = related.Any(f => rules.Thunder.TempSuffixes.Any(s => f.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase))
+            || ThunderTaskFolder.IsProgressMarker(f.Name));
         var videos = related.Where(f => rules.IsVideo(f.Name) && f.Length >= rules.MinVideoBytes).ToList();
         var done = related.Sum(f => f.Length);
         var total = Math.Max(release.SizeBytes, done);
@@ -162,27 +208,6 @@ public sealed class MacThunderDownloader : IDownloader
         {
             return Array.Empty<string>();
         }
-    }
-
-    /// <summary>迅雷只接受带结尾分隔符的目录；先创建目录，路径不可写时在提交前明确失败。</summary>
-    private static string PrepareDownloadDirectory(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            throw new InvalidOperationException("未配置迅雷下载目录");
-        }
-
-        var full = Path.GetFullPath(path);
-        try
-        {
-            Directory.CreateDirectory(full);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            throw new InvalidOperationException($"无法创建迅雷下载目录：{full}", ex);
-        }
-
-        return full.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
     }
 
     private static async Task SetThunderSavePathAsync(string path, CancellationToken ct)

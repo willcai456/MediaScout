@@ -31,6 +31,18 @@ public sealed record MediaQuery
 
     public string? TmdbId { get; init; }
 
+    /// <summary>TMDb 的原始语言（en、ja、zh、cn = 粤语…）；未知为空。</summary>
+    public string? OriginalLanguage { get; init; }
+
+    /// <summary>TMDb 的英文片名；外语片存进夸克时用它做文件夹名。未知为空。</summary>
+    public string? EnglishTitle { get; init; }
+
+    /// <summary>TMDb 类型里有"家庭"（剧集还有"儿童"）：交给 AutoOrganizer 时分到儿童类。未知为空。</summary>
+    public bool? Kids { get; init; }
+
+    /// <summary>Emby 里已有这部片 / 剧时，它在媒体库里的文件夹名（如 黑镜 (2011)）；存进夸克时沿用，AutoOrganizer 才会认成同一部。</summary>
+    public string? LibraryFolder { get; init; }
+
     /// <summary>该季在 TMDb 上的集数，用来区分"整季包"和名字只写了季号的分集包；未知为空。</summary>
     public int? SeasonEpisodes { get; init; }
 
@@ -178,6 +190,9 @@ public sealed class DownloadTask
     public List<string> ArchivedPaths { get; set; } = new();
 
     public string? Message { get; set; }
+
+    /// <summary>交给了哪个下载器（Downloaders.Thunder / QBittorrent）；旧任务为空，按迅雷处理。</summary>
+    public string? Downloader { get; set; }
 
     [JsonIgnore]
     public bool IsActive => State is TaskState.Submitted or TaskState.Downloading or TaskState.Stalled or TaskState.Archiving;

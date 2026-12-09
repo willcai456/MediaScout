@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FireFly.Core/FireFly.Core.csproj" />
     <Project Path="src/FireFly.Jellyfin/FireFly.Jellyfin.csproj" />
+    <Project Path="src/FireFly.Standalone/FireFly.Standalone.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FireFly.Core.Tests/FireFly.Core.Tests.csproj" />

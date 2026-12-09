@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15171b">
+  <title>设置 · Media Scout</title>
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+  <link rel="stylesheet" href="/FireFly/web/firefly.css">
+  <link rel="stylesheet" href="/FireFly/web/standalone.css">
+  <script src="/FireFly/web/shim.js"></script>
+</head>
+<body class="ffs-settings-page">
+  <header class="ffs-bar">
+    <a class="ff-btn ff-ghost" href="/">← 首页</a>
+    <a class="ff-btn ff-ghost" href="/find">找片</a>
+    <span class="ffs-bar-title">Media Scout · 设置</span>
+    <button type="button" class="ff-btn ff-ghost" id="ffsLogout" hidden>退出登录</button>
+  </header>
+
+  <main class="ffs-main">
+    <div class="ffs-banner" id="ffsFirstRun" hidden></div>
+
+    <form class="ffs-card" id="ffsEmbyForm" autocomplete="off">
+      <h2>Emby 媒体库</h2>
+      <p class="ffs-desc">下载完成后，Media Scout 把文件改名移进 Emby 的媒体库目录，再通知 Emby 扫描；榜单上的"已在库"也来自 Emby。</p>
+      <label class="ffs-field">
+        <span>Emby 地址</span>
+        <input id="ffsEmbyUrl" type="url" placeholder="http://localhost:8096" required>
+      </label>
+      <label class="ffs-field">
+        <span>API 密钥</span>
+        <input id="ffsEmbyKey" type="password" placeholder="在 Emby 控制台 → 高级 → API 密钥 里新建" autocomplete="new-password">
+        <small>已保存的密钥不会显示；留空表示不修改。</small>
+      </label>
+      <div class="ffs-row">
+        <button type="submit" class="ff-btn">保存</button>
+        <button type="button" class="ff-btn ff-ghost" id="ffsEmbyTest">测试连接</button>
+        <span class="ffs-status" id="ffsEmbyStatus"></span>
+      </div>
+    </form>
+
+    <form class="ffs-card" id="ffsDownloaderForm" autocomplete="off">
+      <h2>下载器</h2>
+      <p class="ffs-desc">Media Scout 把磁力交给哪个程序下载。两者都存到同一个下载目录（找片页设置里的"下载目录"）。改了之后只影响新的下载，正在下载的任务继续用原来的下载器。</p>
+      <label class="ffs-field">
+        <span>下载器</span>
+        <select id="ffsDownloader">
+          <option value="thunder">迅雷</option>
+          <option value="qbittorrent">qBittorrent</option>
+        </select>
+        <small id="ffsDownloaderHint"></small>
+      </label>
+      <div id="ffsQbBox">
+        <label class="ffs-field">
+          <span>qBittorrent Web UI 地址</span>
+          <input id="ffsQbUrl" type="text" placeholder="http://127.0.0.1:8081/">
+          <small>在 qBittorrent → 设置 → Web UI 里：① 勾选"Web 用户界面（远程控制）"；② 端口改成 <strong>8081</strong>（默认的 8080 被 AutoOrganizer 占用）；③ 随便设一个用户名和密码（qBittorrent 5 不设密码就不启动网页界面，Media Scout 用不到它）；④ 勾选"对本地主机上的客户端跳过身份验证"；⑤ "IP 地址"填 <code>127.0.0.1</code>，只让这台 Mac 上的程序连接，外面连不进来。再在 系统设置 → 通用 → 登录项 里加上 qBittorrent。</small>
+        </label>
+      </div>
+      <div class="ffs-row">
+        <button type="submit" class="ff-btn">保存</button>
+        <button type="button" class="ff-btn ff-ghost" id="ffsQbTest">测试连接</button>
+        <span class="ffs-status" id="ffsDownloaderStatus"></span>
+      </div>
+    </form>
+
+    <form class="ffs-card" id="ffsQuarkForm" autocomplete="off">
+      <h2>夸克网盘</h2>
+      <p class="ffs-desc">找片时可以切到"夸克网盘"：Media Scout 用内置的网盘搜索（PanSou，只在这台 Mac 上运行）找夸克分享链接，你先看清里面的文件，再点"存到夸克"。Media Scout 先把分享存进网盘的「Media Scout 暂存」，删掉样片和广告、整理成 Emby 的结构，再一次移进<strong>「来自：分享」</strong>，然后请 AutoOrganizer 马上检查一次，由它下载并整理。删掉的东西都在夸克回收站里。</p>
+      <label class="ffs-field">
+        <span>夸克 Cookie</span>
+        <textarea id="ffsQuarkCookie" rows="3" spellcheck="false" autocomplete="off"></textarea>
+        <small>在浏览器登录 pan.quark.cn → 按 ⌥⌘I 打开开发者工具 → 网络（Network）→ 刷新页面 → 点任意一个 <code>drive-pc.quark.cn</code> 请求 → 请求标头里复制整个 <code>cookie</code> 的值，粘贴到这里。Cookie 相当于你的夸克登录，只保存在这台 Mac 上，不会发给浏览器。过期后（保存时会提示）重新复制一次。</small>
+      </label>
+      <div class="ffs-row">
+        <button type="submit" class="ff-btn">保存</button>
+        <button type="button" class="ff-btn ff-ghost" id="ffsQuarkTest">测试</button>
+        <button type="button" class="ff-btn ff-ghost" id="ffsQuarkClear">清除 Cookie</button>
+        <span class="ffs-status" id="ffsQuarkStatus"></span>
+      </div>
+      <label class="ffs-check">
+        <input type="checkbox" id="ffsQuarkCleanup">
+        <span><strong>入库后删除夸克里的副本</strong>：存进去的内容在 Emby 里找到后（电影是存之后才入库的那份，剧集是这次存的每一集），把它从「来自：分享」删掉（进夸克回收站），省网盘空间。3 天内没找到就不删。</span>
+      </label>
+      <p class="ffs-desc" id="ffsPanSou"></p>
+    </form>
+
+    <form class="ffs-card" id="ffsHandoffForm" autocomplete="off">
+      <h2>交给 AutoOrganizer 整理</h2>
+      <p class="ffs-desc">填了整理目录后，下载完成时 Media Scout<strong>不改名、不入库</strong>，而是把正片（100 MB 以上、不是样片 / 预告 / 广告）和同名字幕（nfo、种子、广告等其他文件会删掉）按原来的文件夹和文件名移进这个目录，由 AutoOrganizer 根据原始文件名判断华语 / 外语 / 少儿，再整理进对应的媒体库。这时下面的"电影库目录 / 剧集库目录"不再使用。留空则由 Media Scout 自己改名移进 Emby 媒体库。</p>
+      <label class="ffs-field">
+        <span>整理目录</span>
+        <input id="ffsHandoffDir" type="text" placeholder="例如 /Volumes/Media/Downloads/Handoff">
+        <small id="ffsHandoffHint">AutoOrganizer 要把同一个目录当作下载来源（Settings → Download sources）。不要用夸克或百度的下载目录，也不能和迅雷下载目录相同。放在和迅雷下载目录同一块磁盘上，移动是瞬间完成的。</small>
+      </label>
+      <div class="ffs-row">
+        <button type="submit" class="ff-btn">保存</button>
+        <span class="ffs-status" id="ffsHandoffStatus"></span>
+      </div>
+    </form>
+
+    <form class="ffs-card" id="ffsLinksForm" autocomplete="off">
+      <h2>首页入口</h2>
+      <p class="ffs-desc">首页上"Emby"和"媒体库管理"两个按钮打开的地址。<code>{host}</code> 会换成你当前访问 Media Scout 用的地址：在家是局域网 IP（如 192.168.1.10），在外用域名或 Tailscale 访问时就是那个地址，所以不用分别设置。留空恢复默认。</p>
+      <label class="ffs-field">
+        <span>Emby 网页</span>
+        <input id="ffsEmbyWebUrl" type="text" placeholder="http://{host}:8096/">
+      </label>
+      <label class="ffs-field">
+        <span>媒体库管理</span>
+        <input id="ffsLibraryUrl" type="text" placeholder="/ao/">
+        <small>默认 <code>/ao/</code>：经过 Media Scout 打开 AutoOrganizer，要先登录 Media Scout，远程只需开放 Media Scout 一个端口。</small>
+      </label>
+      <label class="ffs-field">
+        <span>AutoOrganizer 本机地址</span>
+        <input id="ffsAoUrl" type="text" placeholder="http://127.0.0.1:8080/">
+        <small><code>/ao/</code> 转发到这个地址。AutoOrganizer 改了网页端口时才需要改。</small>
+      </label>
+      <div class="ffs-row">
+        <button type="submit" class="ff-btn">保存</button>
+        <span class="ffs-status" id="ffsLinksStatus"></span>
+      </div>
+    </form>
+
+    <section class="ffs-card" id="ffsAccess">
+      <h2>网页访问</h2>
+      <p class="ffs-desc">在这台 Mac 上打开不需要密码。手机、平板和其他电脑通过局域网访问时需要登录，所以要先设置访问密码。</p>
+      <div class="ffs-addresses" id="ffsAddresses"></div>
+      <form class="ffs-inline" id="ffsPasswordForm" autocomplete="off">
+        <label class="ffs-field">
+          <span id="ffsPasswordLabel">访问密码</span>
+          <input id="ffsPassword" type="password" minlength="6" placeholder="至少 6 位" autocomplete="new-password">
+        </label>
+        <div class="ffs-row">
+          <button type="submit" class="ff-btn" id="ffsPasswordSave">设置密码</button>
+          <button type="button" class="ff-btn ff-ghost" id="ffsPasswordClear" hidden>清除密码</button>
+          <span class="ffs-status" id="ffsPasswordStatus"></span>
+        </div>
+      </form>
+      <form class="ffs-inline" id="ffsPortForm">
+        <label class="ffs-field ffs-narrow">
+          <span>网页端口</span>
+          <input id="ffsPort" type="number" min="1024" max="65535" required>
+        </label>
+        <div class="ffs-row">
+          <button type="submit" class="ff-btn ff-ghost">保存端口</button>
+          <span class="ffs-status" id="ffsPortStatus"></span>
+        </div>
+      </form>
+      <p class="ffs-desc ffs-dim" id="ffsDataDir"></p>
+    </section>
+
+    <!-- 下面是插件原来的配置页（下载目录、TMDb、资源站点、优选关键词），由服务端嵌入 -->
+    <div class="ffs-card ffs-plugin">
+      <!--CONFIG_PAGE-->
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+    var H = window.FireFlyHost;
+    var $ = function (id) { return document.getElementById(id); };
+
+    function status(id, text, bad) {
+      var n = $(id);
+      n.textContent = text || '';
+      n.className = 'ffs-status' + (bad ? ' ffs-bad' : text ? ' ffs-ok' : '');
+    }
+
+    function embyText(e) {
+      if (!e) return '';
+      return e.ok ? '已连接 ' + (e.serverName || 'Emby') + (e.version ? ' ' + e.version : '') + ' · ' + e.libraryCount + ' 个媒体库' : (e.error || '未连接');
+    }
+
+    function load() {
+      return H.request('GET', '/FireFly/host/settings').then(function (s) {
+        $('ffsEmbyUrl').value = s.embyUrl || '';
+        $('ffsEmbyKey').placeholder = s.embyApiKeySet ? '••••••••（已保存）' : '在 Emby 控制台 → 高级 → API 密钥 里新建';
+        status('ffsEmbyStatus', embyText(s.emby), s.emby && !s.emby.ok);
+        $('ffsPort').value = s.port;
+        $('ffsEmbyWebUrl').value = s.embyWebUrl || '';
+        $('ffsLibraryUrl').value = s.libraryManagerUrl || '';
+        $('ffsAoUrl').value = s.autoOrganizerUrl || '';
+        $('ffsHandoffDir').value = s.handoffDir || '';
+        $('ffsDownloader').value = s.downloader || 'thunder';
+        $('ffsQbUrl').value = s.qbittorrentUrl || '';
+        downloaderChanged();
+        $('ffsQuarkCookie').value = '';
+        $('ffsQuarkCookie').placeholder = s.quarkCookieSet ? '••••••••（已保存，粘贴新的会替换）' : 'b-user-id=…; __pus=…; __puus=…; …';
+        if (!$('ffsQuarkStatus').textContent) status('ffsQuarkStatus', s.quarkCookieSet ? '已保存 Cookie' : '还没有填 Cookie', !s.quarkCookieSet);
+        $('ffsQuarkCleanup').checked = !!s.quarkCleanupAfterEmby;
+        $('ffsPanSou').textContent = '网盘搜索（PanSou）：' + (s.panSou ? s.panSou.status : '未知');
+        status('ffsHandoffStatus', s.handoffDir ? '已开启：下载完成后移交整理目录' : '未开启：Media Scout 自己入库');
+        if (s.port !== s.runningPort) status('ffsPortStatus', '重启 Media Scout 后改用端口 ' + s.port);
+        $('ffsPasswordLabel').textContent = s.hasPassword ? '修改访问密码' : '访问密码';
+        $('ffsPasswordSave').textContent = s.hasPassword ? '修改密码' : '设置密码';
+        $('ffsPasswordClear').hidden = !(s.hasPassword && s.local);
+        $('ffsLogout').hidden = s.local;
+        var addresses = $('ffsAddresses');
+        addresses.innerHTML = '';
+        if (s.addresses && s.addresses.length) {
+          var label = document.createElement('div');
+          label.textContent = s.hasPassword ? '其他设备用这个地址打开：' : '设置密码后，其他设备可以用这个地址打开：';
+          addresses.appendChild(label);
+          s.addresses.forEach(function (a) {
+            var link = document.createElement('a');
+            link.href = a; link.textContent = a; link.target = '_blank'; link.rel = 'noopener';
+            addresses.appendChild(link);
+          });
+        }
+        $('ffsDataDir').textContent = '数据目录：' + s.dataDir + (s.version ? ' · 版本 ' + s.version : '');
+        firstRun(s);
+      });
+    }
+
+    function firstRun(s) {
+      H.request('GET', '/FireFly/status').then(function (st) {
+        var todo = [];
+        if (!(s.embyApiKeySet && s.emby && s.emby.ok)) todo.push('连接 Emby');
+        if (!st.tmdbConfigured) todo.push('填写 TMDb API Key');
+        if (!st.sourceCount) todo.push('添加至少一个资源站点');
+        var banner = $('ffsFirstRun');
+        banner.hidden = !todo.length;
+        banner.textContent = todo.length ? '开始使用前还需要：' + todo.join('、') + '。' : '';
+      }, function () {});
+    }
+
+    $('ffsEmbyForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var key = $('ffsEmbyKey').value.trim();
+      status('ffsEmbyStatus', '正在保存…');
+      H.request('POST', '/FireFly/host/settings', { embyUrl: $('ffsEmbyUrl').value.trim(), embyApiKey: key || null }).then(function (r) {
+        $('ffsEmbyKey').value = '';
+        H.toast('已保存');
+        return load();
+      }, function (err) { status('ffsEmbyStatus', err.message, true); });
+    });
+
+    $('ffsEmbyTest').addEventListener('click', function () {
+      status('ffsEmbyStatus', '正在连接…');
+      H.request('POST', '/FireFly/host/emby/test', { embyUrl: $('ffsEmbyUrl').value.trim(), embyApiKey: $('ffsEmbyKey').value.trim() || null })
+        .then(function (r) { status('ffsEmbyStatus', embyText(r), !r.ok); }, function (err) { status('ffsEmbyStatus', err.message, true); });
+    });
+
+    $('ffsPasswordForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pw = $('ffsPassword').value;
+      if (pw.length < 6) { status('ffsPasswordStatus', '密码至少 6 位', true); return; }
+      H.request('POST', '/FireFly/host/password', { password: pw }).then(function () {
+        $('ffsPassword').value = '';
+        status('ffsPasswordStatus', '密码已保存');
+        load();
+      }, function (err) { status('ffsPasswordStatus', err.message, true); });
+    });
+
+    $('ffsPasswordClear').addEventListener('click', function () {
+      if (!confirm('清除密码后，其他设备将无法访问 Media Scout（只能在这台 Mac 上打开）。确定吗？')) return;
+      H.request('POST', '/FireFly/host/password', { password: '' }).then(function () {
+        status('ffsPasswordStatus', '已清除，只能在这台 Mac 上访问');
+        load();
+      }, function (err) { status('ffsPasswordStatus', err.message, true); });
+    });
+
+    $('ffsPortForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      H.request('POST', '/FireFly/host/settings', { port: parseInt($('ffsPort').value, 10) }).then(function (r) {
+        status('ffsPortStatus', r.restartNeeded ? '已保存，重启 Media Scout 后生效' : '已保存');
+      }, function (err) { status('ffsPortStatus', err.message, true); });
+    });
+
+    var downloaderHints = {
+      thunder: '迅雷没有接口可以删除任务：下载中取消时 Media Scout 会删掉已下载的部分，迅雷里的任务会停在"资源连接中"，需要到迅雷里手动删。',
+      qbittorrent: '下载中取消时连任务带文件一起删掉；下载完成、文件移走后自动从 qBittorrent 列表里移除（保留文件，不做种）。',
+    };
+
+    function downloaderChanged() {
+      var qb = $('ffsDownloader').value === 'qbittorrent';
+      $('ffsQbBox').hidden = !qb;
+      $('ffsQbTest').hidden = !qb;
+      $('ffsDownloaderHint').textContent = downloaderHints[$('ffsDownloader').value] || '';
+    }
+
+    $('ffsDownloader').addEventListener('change', downloaderChanged);
+
+    $('ffsQbTest').addEventListener('click', function () {
+      status('ffsDownloaderStatus', '正在连接…');
+      H.request('POST', '/FireFly/host/qbittorrent/test', { url: $('ffsQbUrl').value }).then(function (r) {
+        status('ffsDownloaderStatus', r.message, !r.ok);
+      }, function (err) { status('ffsDownloaderStatus', err.message, true); });
+    });
+
+    $('ffsDownloaderForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var body = { downloader: $('ffsDownloader').value, qbittorrentUrl: $('ffsQbUrl').value };
+      H.request('POST', '/FireFly/host/settings', body).then(function () {
+        if (body.downloader !== 'qbittorrent') { status('ffsDownloaderStatus', '已保存：用迅雷下载'); load(); return; }
+        // 选了 qBittorrent：保存后顺便测一下，连不上马上提示
+        return H.request('POST', '/FireFly/host/qbittorrent/test', { url: body.qbittorrentUrl }).then(function (r) {
+          status('ffsDownloaderStatus', r.ok ? '已保存：用 qBittorrent 下载（' + r.message + '）' : '已保存，但' + r.message, !r.ok);
+          load();
+        });
+      }, function (err) { status('ffsDownloaderStatus', err.message, true); });
+    });
+
+    $('ffsQuarkTest').addEventListener('click', function () {
+      status('ffsQuarkStatus', '正在连接夸克…');
+      H.request('POST', '/FireFly/host/quark/test', { cookie: $('ffsQuarkCookie').value }).then(function (r) {
+        status('ffsQuarkStatus', r.message, !r.ok);
+      }, function (err) { status('ffsQuarkStatus', err.message, true); });
+    });
+
+    $('ffsQuarkForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cookie = $('ffsQuarkCookie').value.trim();
+      if (!cookie) { status('ffsQuarkStatus', '先粘贴 Cookie', true); return; }
+      status('ffsQuarkStatus', '正在连接夸克…');
+      H.request('POST', '/FireFly/host/quark/test', { cookie: cookie }).then(function (r) {
+        if (!r.ok) { status('ffsQuarkStatus', '没有保存：' + r.message, true); return; }
+        return H.request('POST', '/FireFly/host/settings', { quarkCookie: cookie }).then(function () {
+          status('ffsQuarkStatus', '已保存（' + r.message + '）');
+          load();
+        });
+      }).catch(function (err) { status('ffsQuarkStatus', err.message, true); });
+    });
+
+    $('ffsQuarkCleanup').addEventListener('change', function (e) {
+      var on = e.target.checked;
+      H.request('POST', '/FireFly/host/settings', { quarkCleanupAfterEmby: on }).then(function () {
+        status('ffsQuarkStatus', on ? '已开启：入库后删除夸克里的副本' : '已关闭：夸克里的副本保留');
+      }, function (err) { e.target.checked = !on; status('ffsQuarkStatus', err.message, true); });
+    });
+
+    $('ffsQuarkClear').addEventListener('click', function () {
+      if (!confirm('清除保存的夸克 Cookie？之后要重新粘贴才能保存到夸克。')) return;
+      H.request('POST', '/FireFly/host/settings', { quarkCookie: '' }).then(function () {
+        status('ffsQuarkStatus', '已清除');
+        load();
+      }, function (err) { status('ffsQuarkStatus', err.message, true); });
+    });
+
+    $('ffsHandoffForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      status('ffsHandoffStatus', '正在保存…');
+      H.request('POST', '/FireFly/host/settings', { handoffDir: $('ffsHandoffDir').value }).then(function () {
+        H.toast('已保存');
+        load();
+      }, function (err) { status('ffsHandoffStatus', err.message, true); });
+    });
+
+    $('ffsLinksForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      H.request('POST', '/FireFly/host/settings', { embyWebUrl: $('ffsEmbyWebUrl').value, libraryManagerUrl: $('ffsLibraryUrl').value, autoOrganizerUrl: $('ffsAoUrl').value }).then(function () {
+        status('ffsLinksStatus', '已保存');
+        load();
+      }, function (err) { status('ffsLinksStatus', err.message, true); });
+    });
+
+    $('ffsLogout').addEventListener('click', function () {
+      H.request('POST', '/FireFly/host/logout').then(function () { location.href = '/login'; });
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+      load();
+      // 插件配置页在 Jellyfin 里靠 pageshow 事件加载数据
+      var page = document.getElementById('FireFlyConfigPage');
+      if (page) page.dispatchEvent(new Event('pageshow'));
+      // 插件配置页保存后刷新顶部的"还需要"提示
+      var form = document.getElementById('FireFlyConfigForm');
+      if (form) form.addEventListener('submit', function () { setTimeout(load, 800); });
+    });
+  })();
+  </script>
+</body>
+</html>

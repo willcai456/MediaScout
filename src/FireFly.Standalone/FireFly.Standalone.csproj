@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    独立版萤火虫：不依赖 Jellyfin，自带网页服务（Kestrel），任何浏览器都能打开；媒体库对接 Emby。
+    和 Jellyfin 插件共用的代码直接链接过来，不复制：
+      FireFlyRuntime / TaskMonitorService / PluginConfiguration / RulesController 原样编译，
+      Jellyfin 的 Plugin 与 BasePluginConfiguration 由 Hosting/JellyfinShims.cs 提供同名替身。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>FireFly</AssemblyName>
+    <RootNamespace>FireFly.Standalone</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../FireFly.Core/FireFly.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../FireFly.Jellyfin/FireFlyRuntime.cs" Link="Shared/FireFlyRuntime.cs" />
+    <Compile Include="../FireFly.Jellyfin/TaskMonitorService.cs" Link="Shared/TaskMonitorService.cs" />
+    <Compile Include="../FireFly.Jellyfin/Configuration/PluginConfiguration.cs" Link="Shared/PluginConfiguration.cs" />
+    <Compile Include="../FireFly.Jellyfin/Api/RulesController.cs" Link="Shared/RulesController.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 与插件同一套前端 -->
+    <EmbeddedResource Include="../FireFly.Jellyfin/Web/*.js;../FireFly.Jellyfin/Web/*.css" LogicalName="FireFly.Web.%(Filename)%(Extension)" Link="Shared/Web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../FireFly.Jellyfin/Configuration/configPage.html" LogicalName="FireFly.Web.configPage.html" Link="Shared/configPage.html" />
+    <!-- 独立版自己的页面和适配脚本 -->
+    <EmbeddedResource Include="Web/*" LogicalName="FireFly.Web.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

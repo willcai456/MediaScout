@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Media Scout</title>
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+  <link rel="stylesheet" href="/FireFly/web/firefly.css">
+  <link rel="stylesheet" href="/FireFly/web/standalone.css">
+</head>
+<body class="ffs-center">
+  <div class="ffs-card ffs-login">
+    <img src="/favicon.ico" alt="" width="48" height="48">
+    <h1>还不能从这台设备访问</h1>
+    <p class="ffs-desc">为了安全，Media Scout 在设置访问密码之前只允许在运行它的 Mac 上打开。</p>
+    <p class="ffs-desc">请在那台 Mac 上打开 <b>http://localhost:<span id="port"></span>/settings</b>，在"网页访问"里设置密码，然后回到这里刷新。</p>
+  </div>
+  <script>document.getElementById('port').textContent = location.port || '80';</script>
+</body>
+</html>

@@ -14,6 +14,12 @@ public sealed class WatcherOptions
 
     /// <summary>"已完成且大小不变"需要连续几次检查，才进入归档。</summary>
     public int StableChecksRequired { get; init; } = 2;
+
+    /// <summary>
+    /// 整理目录：返回非空时不改名入库，而是把整个下载原名移进这个目录，交给别的整理程序。
+    /// 每次归档时读取，改设置后立即生效。
+    /// </summary>
+    public Func<string?>? HandoffDir { get; init; }
 }
 
 /// <summary>任务状态机：每次 Tick 检查所有进行中的任务，推进状态，完成的交给归档。</summary>
@@ -43,6 +49,8 @@ public sealed class DownloadWatcher
         {
             Step(id);
         }
+
+        CancelSweeper.SweepAll(_store, _downloader.DownloadDir, _now(), FireFlyApp.CancelSweepWindow);
     }
 
     private void Step(string id)
@@ -60,7 +68,7 @@ public sealed class DownloadWatcher
         }
         catch (IOException ex)
         {
-            Save(id, t => t.Message = "读取下载目录失败：" + ex.Message);
+            Save(id, t => t.Message = ex is DownloaderException ? ex.Message : "读取下载目录失败：" + ex.Message);
             return;
         }
 
@@ -95,7 +103,7 @@ public sealed class DownloadWatcher
                 if (t.StableChecks >= _options.StableChecksRequired)
                 {
                     t.State = TaskState.Archiving;
-                    t.Message = "正在移入媒体库";
+                    t.Message = string.IsNullOrWhiteSpace(_options.HandoffDir?.Invoke()) ? "正在移入媒体库" : "正在移交整理目录";
                     readyToArchive = true;
                 }
                 else if (t.State != TaskState.Downloading)
@@ -109,12 +117,16 @@ public sealed class DownloadWatcher
             if (t.State == TaskState.Submitted && progress.BytesDone == 0 && now - t.SubmittedAt > _options.NoFileTimeout)
             {
                 t.State = TaskState.Stalled;
-                t.Message = "迅雷还没有开始下载：请确认迅雷已接收任务、下载目录与 FireFly 设置一致；也可以换一个版本";
+                t.Message = t.Downloader == Downloaders.QBittorrent
+                    ? "qBittorrent 还没有开始下载（可能还在找种子、连不上做种的人），可以继续等待或换一个版本"
+                    : "迅雷还没有开始下载：请确认迅雷已接收任务、下载目录与 FireFly 设置一致；也可以换一个版本";
             }
             else if (t.State == TaskState.Downloading && t.LastProgressAt is { } lp && now - lp > _options.NoProgressTimeout)
             {
                 t.State = TaskState.Stalled;
-                t.Message = "下载长时间没有进展（可能缺少做种或被迅雷拦截），可以继续等待或换一个版本";
+                t.Message = t.Downloader == Downloaders.QBittorrent
+                    ? "下载长时间没有进展（可能缺少做种），可以继续等待或换一个版本"
+                    : "下载长时间没有进展（可能缺少做种或被迅雷拦截），可以继续等待或换一个版本";
             }
         });
 
@@ -127,6 +139,28 @@ public sealed class DownloadWatcher
     private void Archive(string id, IReadOnlyList<string> files)
     {
         var task = _store.Read(l => l.Tasks.First(t => t.Id == id));
+        try
+        {
+            _downloader.BeforeArchive(task);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            Save(id, t =>
+            {
+                t.State = TaskState.Downloading;
+                t.StableChecks = 0;
+                t.Message = "下载完成，但没法让下载器停下这个任务，稍后重试：" + ex.Message;
+            });
+            return;
+        }
+
+        var handoff = _options.HandoffDir?.Invoke();
+        if (!string.IsNullOrWhiteSpace(handoff))
+        {
+            Handoff(id, files, handoff.Trim());
+            return;
+        }
+
         try
         {
             var moved = _archiver.Archive(task.Query, files);
@@ -150,6 +184,7 @@ public sealed class DownloadWatcher
                     + (cleaned.Count > 0 ? $"，已清理 {cleaned.Count} 个下载目录" : string.Empty)
                     + cleanupNote;
             });
+            Release(id, task);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -158,6 +193,53 @@ public sealed class DownloadWatcher
                 t.State = TaskState.Failed;
                 t.Message = "归档失败：" + ex.Message;
             });
+        }
+    }
+
+    private void Handoff(string id, IReadOnlyList<string> files, string inbox)
+    {
+        try
+        {
+            var task = _store.Read(l => l.Tasks.First(t => t.Id == id));
+            var result = _archiver.Handoff(files, _downloader.DownloadDir, inbox, task.Query);
+            Save(id, t =>
+            {
+                t.State = TaskState.Done;
+                t.ArchivedPaths = result.Moved.ToList();
+                t.Message = "已移交整理目录：" + string.Join("、", result.Moved.Select(Path.GetFileName))
+                    + (result.Removed > 0 ? $"（清理了 {result.Removed} 个样片、广告等非正片文件）" : string.Empty);
+            });
+            Release(id, _store.Read(l => l.Tasks.First(t => t.Id == id)));
+        }
+        catch (HandoffNotReadyException ex)
+        {
+            Save(id, t =>
+            {
+                t.State = TaskState.Downloading;
+                t.StableChecks = 0;
+                t.Message = ex.Message;
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Save(id, t =>
+            {
+                t.State = TaskState.Failed;
+                t.Message = "移交整理目录失败：" + ex.Message;
+            });
+        }
+    }
+
+    /// <summary>文件已经移走：让下载器放手（qBittorrent 从列表里移除任务）。失败只提示，不影响结果。</summary>
+    private void Release(string id, DownloadTask task)
+    {
+        try
+        {
+            _downloader.AfterArchive(task);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            Save(id, t => t.Message += $"（{_downloader.Name}里的任务没能自动移除，可以手动删掉：{ex.Message}）");
         }
     }
 

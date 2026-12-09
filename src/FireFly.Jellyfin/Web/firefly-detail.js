@@ -65,6 +65,8 @@
             scoreRing(d.rating), el('span', { class: 'ff-score-label', text: d.voteCount ? T('用户评分（{n}人）', { n: d.voteCount }) : T('用户评分') }),
             favBtn, download, trailerBtn,
             meta.libraryItemId ? el('button', { class: 'ff-btn ff-in-static', onclick: function () {
+              // 独立版（不在 Jellyfin 里）由适配层决定怎么打开媒体库里的条目
+              if (F.openLibraryItem) { F.openLibraryItem(meta); return; }
               F.closePage();
               location.hash = '#/details?id=' + meta.libraryItemId + '&serverId=' + encodeURIComponent(window.ApiClient.serverId());
             } }, [T('已在库'), el('span', { class: 'material-icons', text: 'chevron_right', 'aria-hidden': 'true' })]) : null,
