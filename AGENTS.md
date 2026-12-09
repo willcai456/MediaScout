@@ -6,6 +6,8 @@ for an Emby server running on a Mac.
 - Media Scout: <https://github.com/willcai456/MediaScout> (C# / .NET, plus a small Swift menu-bar app)
 - Auto Organizer: <https://github.com/willcai456/AutoOrganizer> (Swift / SwiftUI)
 - The whole system: Media Scout (find + download) → Auto Organizer (sort) → Emby (watch).
+- Auto Organizer's main feature: anything the person saves to `来自：分享` in their own Quark drive is
+  downloaded and filed into Emby automatically. It never deletes anything from Quark.
 
 > 中文用户：本文件是给 AI 助手看的说明。安装步骤请看 [docs/SETUP.zh-CN.md](docs/SETUP.zh-CN.md)。
 

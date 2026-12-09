@@ -161,10 +161,14 @@ The app opens on **Settings** (nothing is preset):
 
 Press **Save**. Every folder shows a green check when found.
 
-Optional, Quark: 👤 install Quark Cloud Drive for Mac, sign in, set its download folder to
+**Quark → Emby automation (recommended if you use Quark).** Once this is set up, anything you save to
+`来自：分享` in your Quark drive (from your phone, the web or the Mac) is downloaded and filed into Emby
+automatically. Auto Organizer never deletes your Quark copy; remove it yourself when you like.
+
+To set it up: 👤 install Quark Cloud Drive for Mac, sign in, set its download folder to
 `…/Downloads/Quark`, then in Auto Organizer press **Request Accessibility access** and allow it in
-**System Settings → Privacy & Security → Accessibility**. Leave **Dry run** on until a check shows the right
-items. (After every rebuild of the app, remove and re-add it in that Accessibility list.)
+**System Settings → Privacy & Security → Accessibility**. Leave **Dry run** on until a check lists the right items, then turn it off so downloads really start.
+(After every rebuild of the app, remove and re-add it in that Accessibility list.)
 
 ✅ **Check:** press **Check local folders**. The Dashboard lists both sources as OK and the six libraries
 with counts (0 is fine).
