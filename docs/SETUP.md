@@ -247,6 +247,7 @@ Media Scout hands it to `Handoff` → Auto Organizer files it → Emby shows it.
 | Media Scout finds nothing | No sources added, or the TMDb key is missing. |
 | qBittorrent “连不上” | qBittorrent isn't running, or Web UI isn't on port 8081. |
 | Port 8080 in use | Something else (often qBittorrent) uses 8080. Move it, or change Auto Organizer's port in Settings → Web dashboard and Media Scout's 首页入口 → AutoOrganizer 本机地址 to match. |
+| Quark pop-ups get in the way | Auto Organizer closes them before each step. To get fewer: in **Quark → 设置**, turn off the notifications you don't need (share updates, “other”/promotions) and the floating window (悬浮窗); and in **System Settings → Notifications → 夸克网盘**, turn off **Allow notifications**. |
 | Quark check fails | Accessibility not granted (re-add after each rebuild), or Quark's UI changed — see Auto Organizer's docs/GUIDE.md. |
 
 ## Ports used

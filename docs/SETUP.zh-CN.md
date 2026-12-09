@@ -229,6 +229,7 @@ open "/Applications/Media Scout.app"
 | Media Scout 搜不到资源 | 没有添加资源站点，或没填 TMDb API Key。 |
 | 提示「连不上 qBittorrent」 | qBittorrent 没运行，或 Web UI 不在 8081 端口。 |
 | 8080 端口被占用 | 其他程序（常见是 qBittorrent）占用了 8080。改掉它，或者修改 Auto Organizer 的 Settings → Web dashboard 端口，并同步修改 Media Scout 的 首页入口 → AutoOrganizer 本机地址。 |
+| 夸克弹窗挡住界面 | Auto Organizer 每一步之前会自动关闭弹窗。想减少弹窗：在 **夸克 → 设置** 中关闭不需要的通知（分享更新、其他/推广）和悬浮窗；并在 **系统设置 → 通知 → 夸克网盘** 中关闭 **允许通知**。 |
 | 夸克检查失败 | 没有授予辅助功能权限（每次重新编译后需重新添加），或夸克界面有变化，见 Auto Organizer 的 docs/GUIDE.md。 |
 
 ## 使用的端口
